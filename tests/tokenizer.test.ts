@@ -54,7 +54,7 @@ describe('tokenize', () => {
 });
 
 describe('tokenize: حالات حدّية للقراءة التدفقية', () => {
-  it('ملف كبير بدون فاصل في آخر سطر وبـ CRLF مختلط', () => {
+  it('فاصل أسطر مختلط (CRLF وCR وLF) وآخر سطر بلا فاصل', () => {
     const t = tokenize('0\r\nSECTION\r2\nENTITIES\n0\nEOF');
     expect(Array.from(t.codes.subarray(0, t.length))).toEqual([0, 2, 0]);
     expect(t.values.slice(0, t.length)).toEqual(['SECTION', 'ENTITIES', 'EOF']);

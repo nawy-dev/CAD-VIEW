@@ -640,6 +640,64 @@ function parseDimension(t: Tokens, r: Rec): InsertEntity {
   return e;
 }
 
+/**
+ * LEADER: خط الإشارة يُرسم كمسار مفتوح من رؤوسه (رؤوس 10/20). رأس السهم والنص المرتبط لا يُقرآن هنا
+ * (النص كيان MTEXT/TEXT مستقل في الملف، والسهم صغير). المنحنى (72=1) يُرسم بخطوطه المستقيمة بين الرؤوس.
+ */
+function parseLeader(t: Tokens, r: Rec): DxfEntity {
+  const e: PolylineEntity = {
+    type: 'POLYLINE',
+    layer: '0',
+    aci: BYLAYER,
+    vertices: [],
+    closed: false,
+    extrusion: newExtrusion(),
+  };
+  forEachPair(t, r, (code, v) => {
+    if (code === 10) e.vertices.push({ x: num(v), y: 0, bulge: 0 });
+    else if (code === 20) {
+      const last = e.vertices[e.vertices.length - 1];
+      if (last) last.y = num(v);
+    } else readCommon(code, v, e); // رؤوس LEADER بإحداثيات العالم (WCS): لا نقرأ الـ extrusion فلا ينعكس الرسم
+  });
+  return e;
+}
+
+/**
+ * MULTILEADER: خطوط الإشارة فقط. كل مجموعة "LEADER_LINE{ ... }" (304 ... 305) تعطي مسارًا من نقاطها 10/20.
+ * نص الـ MULTILEADER نفسه (MTEXT داخل CONTEXT_DATA) لا يُرسم، ويُحصى كغير مدعوم بشرح واضح.
+ */
+function parseMultiLeader(t: Tokens, r: Rec, unsupported: Record<string, number>): PolylineEntity[] {
+  const base = parseLeaderBase();
+  const out: PolylineEntity[] = [];
+  let current: PolylineEntity | null = null;
+  const mk = (): PolylineEntity => parseLeaderBase();
+  const flush = (): void => {
+    if (current && current.vertices.length >= 2) out.push(current);
+    current = null;
+  };
+  let hasText = false;
+  forEachPair(t, r, (code, v) => {
+    if (code === 304 && v.trim() === 'LEADER_LINE{') {
+      flush();
+      current = mk();
+    } else if (code === 305 || code === 303 || code === 301) flush(); // 303/301 تحميان من ملف ينقصه 305
+    else if (current && code === 10) current.vertices.push({ x: num(v), y: 0, bulge: 0 });
+    else if (current && code === 20) {
+      const last = current.vertices[current.vertices.length - 1];
+      if (last) last.y = num(v);
+    } else if (!current && code === 304 && v.trim() !== '') hasText = true;
+    else if (!current) readCommon(code, v, base);
+  });
+  flush();
+  if (hasText) unsupported['MULTILEADER(text)'] = (unsupported['MULTILEADER(text)'] ?? 0) + 1;
+  return out.map((e) => ({ ...base, vertices: e.vertices, extrusion: e.extrusion }));
+}
+
+function parseLeaderBase(): PolylineEntity {
+  return { type: 'POLYLINE', layer: '0', aci: BYLAYER, vertices: [], closed: false, extrusion: newExtrusion() };
+}
+
 function parseEntities(t: Tokens, records: Rec[], unsupported: Record<string, number>): DxfEntity[] {
   const out: DxfEntity[] = [];
   for (let i = 0; i < records.length; i++) {
@@ -687,6 +745,12 @@ function parseEntities(t: Tokens, records: Rec[], unsupported: Record<string, nu
         break;
       case 'HATCH':
         out.push(parseHatch(t, r));
+        break;
+      case 'LEADER':
+        out.push(parseLeader(t, r));
+        break;
+      case 'MULTILEADER':
+        out.push(...parseMultiLeader(t, r, unsupported));
         break;
       case 'INSERT': {
         const { entity, attribsFollow } = parseInsert(t, r);
