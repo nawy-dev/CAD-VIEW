@@ -52,3 +52,36 @@ describe('tokenize', () => {
     expect(() => tokenize('0\nSECTION\n\nX\n2\nHEADER\n')).toThrow(LoadError);
   });
 });
+
+describe('tokenize: حالات حدّية للقراءة التدفقية', () => {
+  it('ملف كبير بدون فاصل في آخر سطر وبـ CRLF مختلط', () => {
+    const t = tokenize('0\r\nSECTION\r2\nENTITIES\n0\nEOF');
+    expect(Array.from(t.codes.subarray(0, t.length))).toEqual([0, 2, 0]);
+    expect(t.values.slice(0, t.length)).toEqual(['SECTION', 'ENTITIES', 'EOF']);
+  });
+
+  it('سطر رمز أخير بلا قيمة يُهمل', () => {
+    const t = tokenize('0\nSECTION\n2');
+    expect(t.length).toBe(1);
+  });
+
+  it('رقم السطر في رسالة الخطأ صحيح', () => {
+    let msg = '';
+    try {
+      tokenize('0\nSECTION\n2\nHEADER\nabc\nX\n');
+    } catch (e) {
+      msg = (e as Error).message;
+    }
+    expect(msg).toContain('السطر 5');
+  });
+
+  it('أكثر من 1024 زوجًا (نمو المخزن)', () => {
+    const parts: string[] = [];
+    for (let i = 0; i < 5000; i++) parts.push('10', String(i));
+    parts.push('0', 'EOF', '');
+    const t = tokenize(parts.join('\n'));
+    expect(t.length).toBe(5001);
+    expect(t.codes[4999]).toBe(10);
+    expect(t.values[4999]).toBe('4999');
+  });
+});

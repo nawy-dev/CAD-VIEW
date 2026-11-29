@@ -13,31 +13,64 @@ export interface Tokens {
  * يرمي LoadError('NOT_DXF') إذا لم يبدأ الملف برمز مجموعة رقمي.
  */
 export function tokenize(text: string): Tokens {
-  const lines = text.split(/\r\n|\r|\n/);
-  const pairCount = Math.floor(lines.length / 2);
-  const codes = new Int32Array(pairCount);
-  const values: string[] = new Array<string>(pairCount);
+  // قراءة تدفقية: لا مصفوفة أسطر وسيطة (ملف 70MB يعني ملايين السلاسل المؤقتة فتنهار الذاكرة)
+  let codes = new Int32Array(1024);
+  const values: string[] = [];
   let length = 0;
+  const n = text.length;
+  const nonBlank = /\S/g;
 
-  for (let i = 0; i + 1 < lines.length; i += 2) {
-    const raw = (lines[i] as string).trim();
-    const value = lines[i + 1] as string;
+  /** نهاية السطر الذي يبدأ عند from: يعيد [نهاية النص, بداية السطر التالي، أو -1 إن لم ينتهِ بفاصل]. */
+  let eol = 0;
+  let next = 0;
+  const readLine = (from: number): void => {
+    let i = from;
+    while (i < n) {
+      const c = text.charCodeAt(i);
+      if (c === 10 || c === 13) break;
+      i++;
+    }
+    eol = i;
+    if (i >= n) next = -1;
+    else next = text.charCodeAt(i) === 13 && text.charCodeAt(i + 1) === 10 ? i + 2 : i + 1;
+  };
+
+  let pos = 0;
+  let lineNo = 0; // رقم سطر رمز المجموعة الحالي (يبدأ من 0)
+  while (pos <= n) {
+    readLine(pos);
+    if (next === -1) break; // سطر أخير بلا قيمة بعده
+    const raw = text.slice(pos, eol).trim();
+    const codeStart = pos;
+    pos = next;
 
     if (raw === '') {
       // أسطر فارغة في آخر الملف مسموحة؛ وفي الوسط تعني ملفًا غير صالح
-      if (lines.slice(i).every((l) => l.trim() === '')) break;
-      throw new LoadError('NOT_DXF', `رمز مجموعة فارغ في السطر ${i + 1}`);
+      nonBlank.lastIndex = codeStart;
+      if (!nonBlank.test(text)) break;
+      throw new LoadError('NOT_DXF', `رمز مجموعة فارغ في السطر ${lineNo + 1}`);
     }
     if (!/^-?\d+$/.test(raw)) {
-      throw new LoadError('NOT_DXF', `رمز مجموعة غير صالح "${raw.slice(0, 20)}" في السطر ${i + 1}`);
+      throw new LoadError('NOT_DXF', `رمز مجموعة غير صالح "${raw.slice(0, 20)}" في السطر ${lineNo + 1}`);
     }
     const code = parseInt(raw, 10);
+
+    readLine(pos);
+    const value = text.slice(pos, eol);
+    pos = next === -1 ? n + 1 : next;
+    lineNo += 2;
+
     if (code === 999) continue; // تعليق
+    if (length === codes.length) {
+      const grown = new Int32Array(codes.length * 2);
+      grown.set(codes);
+      codes = grown;
+    }
     codes[length] = code;
-    values[length] = value;
+    values.push(value);
     length++;
     if (code === 0 && value.trim() === 'EOF') break;
   }
 
-  return { codes, values, length };
+  return { codes: codes.subarray(0, length), values, length };
 }
