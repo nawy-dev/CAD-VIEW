@@ -6,6 +6,8 @@ import { detectFormat, dwgVersionLabel, loadDocument } from './loadFile';
 
 /** أكبر حجم ملف مقبول للفتح (بايت). */
 export const MAX_FILE_BYTES = 150 * 1024 * 1024;
+/** سقف DXF الناتج من تحويل DWG: النص أكبر من الثنائي بأضعاف، فالحد الأصلي لا ينطبق عليه. */
+export const MAX_CONVERTED_BYTES = 768 * 1024 * 1024;
 
 export interface Drawing {
   name: string;
@@ -26,8 +28,13 @@ export interface ErrorInfo {
 }
 
 /** يفتح محتوى DXF ويعيد رسمًا جاهزًا للعرض، أو يرمي LoadError. */
-export function openDrawing(name: string, data: ArrayBuffer, onStage?: StageListener): Drawing {
-  if (data.byteLength > MAX_FILE_BYTES) {
+export function openDrawing(
+  name: string,
+  data: ArrayBuffer,
+  onStage?: StageListener,
+  maxBytes: number = MAX_FILE_BYTES,
+): Drawing {
+  if (data.byteLength > maxBytes) {
     throw new LoadError('TOO_LARGE', 'الملف أكبر من الحد المسموح');
   }
   onStage?.('parse');
@@ -60,7 +67,7 @@ export async function openDrawingCore(
     dxf.byteOffset === 0 && dxf.byteLength === dxf.buffer.byteLength
       ? (dxf.buffer as ArrayBuffer)
       : (dxf.buffer.slice(dxf.byteOffset, dxf.byteOffset + dxf.byteLength) as ArrayBuffer);
-  const drawing = openDrawing(name, converted, onStage);
+  const drawing = openDrawing(name, converted, onStage, MAX_CONVERTED_BYTES);
   return { ...drawing, size: data.byteLength, version };
 }
 
