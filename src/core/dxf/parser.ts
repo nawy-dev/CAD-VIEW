@@ -667,7 +667,7 @@ function parseLeader(t: Tokens, r: Rec): DxfEntity {
  * MULTILEADER: خطوط الإشارة فقط. كل مجموعة "LEADER_LINE{ ... }" (304 ... 305) تعطي مسارًا من نقاطها 10/20.
  * نص الـ MULTILEADER نفسه (MTEXT داخل CONTEXT_DATA) لا يُرسم، ويُحصى كغير مدعوم بشرح واضح.
  */
-function parseMultiLeader(t: Tokens, r: Rec, unsupported: Record<string, number>): PolylineEntity[] {
+function parseMultiLeader(t: Tokens, r: Rec, unsupported: Record<string, number>): DxfEntity[] {
   const base = parseLeaderBase();
   const out: PolylineEntity[] = [];
   let current: PolylineEntity | null = null;
@@ -676,7 +676,11 @@ function parseMultiLeader(t: Tokens, r: Rec, unsupported: Record<string, number>
     if (current && current.vertices.length >= 2) out.push(current);
     current = null;
   };
+  let text = '';
   let hasText = false;
+  let loc: Vec2 | null = null;
+  let height = 0;
+  let dir: Vec2 | null = null;
   forEachPair(t, r, (code, v) => {
     if (code === 304 && v.trim() === 'LEADER_LINE{') {
       flush();
@@ -686,12 +690,40 @@ function parseMultiLeader(t: Tokens, r: Rec, unsupported: Record<string, number>
     else if (current && code === 20) {
       const last = current.vertices[current.vertices.length - 1];
       if (last) last.y = num(v);
-    } else if (!current && code === 304 && v.trim() !== '') hasText = true;
+    } else if (!current && code === 304 && v.trim() !== '') {
+      hasText = true;
+      text = v;
+    } else if (!current && code === 12) loc = { x: num(v), y: loc?.y ?? 0 };
+    else if (!current && code === 22) loc = { x: loc?.x ?? 0, y: num(v) };
+    else if (!current && code === 41) height = num(v);
+    else if (!current && code === 13) dir = { x: num(v), y: dir?.y ?? 0 };
+    else if (!current && code === 23) dir = { x: dir?.x ?? 0, y: num(v) };
     else if (!current) readCommon(code, v, base);
   });
   flush();
-  if (hasText) unsupported['MULTILEADER(text)'] = (unsupported['MULTILEADER(text)'] ?? 0) + 1;
-  return out.map((e) => ({ ...base, vertices: e.vertices, extrusion: e.extrusion }));
+  const entities: DxfEntity[] = out.map((e) => ({ ...base, vertices: e.vertices, extrusion: e.extrusion }));
+  if (hasText) {
+    const at = loc as Vec2 | null;
+    if (at && height > 0) {
+      const d = dir as Vec2 | null;
+      const m: Extract<DxfEntity, { type: 'MTEXT' }> = {
+        type: 'MTEXT',
+        layer: base.layer,
+        aci: base.aci,
+        position: at,
+        height,
+        text,
+        rotation: d && (d.x !== 0 || d.y !== 0) ? (Math.atan2(d.y, d.x) * 180) / Math.PI : 0,
+        attachment: 1,
+        extrusion: newExtrusion(),
+      };
+      if (base.trueColor !== undefined) m.trueColor = base.trueColor;
+      if (base.paperSpace) m.paperSpace = true;
+      if (base.invisible) m.invisible = true;
+      entities.push(m);
+    } else unsupported['MULTILEADER(text)'] = (unsupported['MULTILEADER(text)'] ?? 0) + 1;
+  }
+  return entities;
 }
 
 function parseLeaderBase(): PolylineEntity {

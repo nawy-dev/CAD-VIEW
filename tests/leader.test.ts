@@ -24,7 +24,7 @@ describe('LEADER / MULTILEADER', () => {
       g(303, '}') + g(304, 'نص');
     const s = buildScene(parseDxf(dxf(section('ENTITIES', e))));
     expect(paths(s).length).toBe(2);
-    expect(s.stats.unsupported['MULTILEADER(text)']).toBe(1);
+    expect(s.stats.unsupported['MULTILEADER(text)']).toBe(1); // نص بلا موقع/ارتفاع: لا يُرسم ويُحصى
     expect(s.layers.some((l) => l.name === 'ANN')).toBe(true);
   });
 
@@ -46,5 +46,17 @@ describe('LEADER / MULTILEADER', () => {
     const p = paths(buildScene(parseDxf(dxf(section('ENTITIES', e)))));
     expect(p.length).toBe(1);
     expect(Array.from(p[0]!.pts)).toEqual([0, 0, 4, 4]);
+  });
+
+  it('MULTILEADER: نص CONTEXT_DATA يُرسم عند موقعه (12/22) بارتفاعه (41)', () => {
+    const e =
+      g(0, 'MULTILEADER') + g(8, 'ANN') + g(300, 'CONTEXT_DATA{') + g(40, 1) + g(41, 2.5) + g(12, 10) + g(22, 20) +
+      g(304, 'A-101') + g(302, 'LEADER{') + g(304, 'LEADER_LINE{') + g(10, 0) + g(20, 0) + g(10, 9) + g(20, 19) +
+      g(305, '}') + g(303, '}') + g(301, '}');
+    const s = buildScene(parseDxf(dxf(section('ENTITIES', e))));
+    expect(paths(s).length).toBe(1);
+    expect(s.texts.map((t) => t.lines.join(''))).toEqual(['A-101']);
+    expect(s.texts[0]?.height).toBe(2.5);
+    expect(s.stats.unsupported['MULTILEADER(text)']).toBeUndefined();
   });
 });
