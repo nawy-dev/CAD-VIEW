@@ -13,6 +13,8 @@ export interface Drawing {
   name: string;
   size: number;
   version?: string;
+  /** $INSUNITS إن وُجد (للقياس). */
+  units?: number;
   scene: Scene;
 }
 
@@ -42,6 +44,7 @@ export function openDrawing(
   onStage?.('build');
   const drawing: Drawing = { name, size: data.byteLength, scene: buildScene(doc) };
   if (doc.version !== undefined) drawing.version = doc.version;
+  if (doc.units !== undefined) drawing.units = doc.units;
   return drawing;
 }
 

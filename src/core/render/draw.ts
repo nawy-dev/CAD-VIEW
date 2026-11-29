@@ -22,6 +22,9 @@ const MIN_TEXT_PX = 4;
 const MAX_TEXTS_PER_FRAME = 4000;
 /** المسارات الأصغر من هذا (بكسل) لا تُرى فنتخطاها. */
 const MIN_PATH_PX = 0.25;
+/** خطوة تبسيط الرؤوس (بكسل CSS): أدق في الرسم الكامل وأخشن أثناء الحركة. */
+const STEP_IDLE_PX = 0.4;
+const STEP_INTERACTIVE_PX = 1.2;
 
 /** مخفي إن كانت طبقته أو طبقة أي INSERT حاوٍ مخفية. */
 export function isHidden(hidden: ReadonlySet<string>, layer: string, via?: readonly string[]): boolean {
@@ -34,6 +37,10 @@ function overlaps(rect: Bounds, minX: number, minY: number, maxX: number, maxY: 
   return minX <= rect.maxX && maxX >= rect.minX && minY <= rect.maxY && maxY >= rect.minY;
 }
 
+/**
+ * يرسم مسارًا مع إسقاط الرؤوس الأقرب من minStep بكسل إلى آخر رأس مرسوم (آخر رأس يُرسم دائمًا).
+ * في المنظر الكامل يحوي المسار الواحد عشرات الرؤوس داخل بكسل واحد، فلا فائدة من إرسالها للـ Canvas.
+ */
 function tracePath(
   ctx: CanvasRenderingContext2D,
   pts: Float64Array,
@@ -41,10 +48,19 @@ function tracePath(
   scale: number,
   tx: number,
   ty: number,
+  minStep = 0,
 ): void {
-  ctx.moveTo((pts[0] as number) * scale + tx, ty - (pts[1] as number) * scale);
-  for (let i = 2; i + 1 < pts.length; i += 2) {
-    ctx.lineTo((pts[i] as number) * scale + tx, ty - (pts[i + 1] as number) * scale);
+  let lx = (pts[0] as number) * scale + tx;
+  let ly = ty - (pts[1] as number) * scale;
+  ctx.moveTo(lx, ly);
+  const n = pts.length;
+  for (let i = 2; i + 1 < n; i += 2) {
+    const x = (pts[i] as number) * scale + tx;
+    const y = ty - (pts[i + 1] as number) * scale;
+    if (minStep > 0 && i + 3 < n && Math.abs(x - lx) < minStep && Math.abs(y - ly) < minStep) continue;
+    ctx.lineTo(x, y);
+    lx = x;
+    ly = y;
   }
   if (closed) ctx.closePath();
 }
@@ -89,7 +105,8 @@ export function drawScene(
   ctx.fillRect(0, 0, width, height);
 
   const rect = visibleWorldRect(view, width, height);
-  const minWorldSize = MIN_PATH_PX / scale;
+  const minWorldSize = (options.interactive ? MIN_PATH_PX * 4 : MIN_PATH_PX) / scale;
+  const step = options.interactive ? STEP_INTERACTIVE_PX : STEP_IDLE_PX;
 
   ctx.lineWidth = 1;
   ctx.lineJoin = 'round';
@@ -104,7 +121,7 @@ export function drawScene(
       ctx.beginPath();
       for (const p of batch.fills) {
         if (!overlaps(rect, p.minX, p.minY, p.maxX, p.maxY)) continue;
-        tracePath(ctx, p.pts, true, scale, tx, ty);
+        tracePath(ctx, p.pts, true, scale, tx, ty, step);
       }
       ctx.fill();
     }
@@ -125,11 +142,11 @@ export function drawScene(
       for (const p of batch.paths) {
         if (!overlaps(rect, p.minX, p.minY, p.maxX, p.maxY)) continue;
         if (p.maxX - p.minX < minWorldSize && p.maxY - p.minY < minWorldSize) continue;
-        tracePath(ctx, p.pts, p.closed, scale, tx, ty);
+        tracePath(ctx, p.pts, p.closed, scale, tx, ty, step);
       }
       for (const p of batch.fills) {
         if (!overlaps(rect, p.minX, p.minY, p.maxX, p.maxY)) continue;
-        tracePath(ctx, p.pts, true, scale, tx, ty);
+        tracePath(ctx, p.pts, true, scale, tx, ty, step);
       }
       for (const h of batch.hatches) {
         if (!overlaps(rect, h.minX, h.minY, h.maxX, h.maxY)) continue;

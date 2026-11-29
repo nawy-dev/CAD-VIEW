@@ -19,6 +19,21 @@ export interface Strings {
   showAll: string;
   hideAll: string;
   searchLayers: string;
+  searchTitle: string;
+  searchTextsPlaceholder: string;
+  searchHint: string;
+  searchNone: string;
+  searchMore: (shown: string, total: string) => string;
+  measure: string;
+  measureFirst: string;
+  measureSecond: string;
+  measureDistance: string;
+  measureAngle: string;
+  measureUnitsUnknown: string;
+  measureClear: string;
+  measureDone: string;
+  copy: string;
+  copied: string;
   zoomIn: string;
   zoomOut: string;
   fitView: string;
@@ -39,7 +54,10 @@ export interface Strings {
   noGeometry: string;
   truncated: string;
   items: (n: string) => string;
-  unsupported: (list: string) => string;
+  /** عنوان قائمة العناصر غير المرسومة. */
+  missingTitle: string;
+  /** نص الشارة الدائمة بعد إغلاق التنبيه: عدد الأنواع الناقصة. */
+  missingChip: (types: string) => string;
   errors: Record<ErrorCode, (detail?: string) => string>;
 }
 
@@ -58,6 +76,21 @@ const ar: Strings = {
   showAll: 'إظهار الكل',
   hideAll: 'إخفاء الكل',
   searchLayers: 'بحث في الطبقات…',
+  searchTitle: 'بحث في النصوص',
+  searchTextsPlaceholder: 'رقم غرفة، وسم، اسم…',
+  searchHint: 'ابحث في كل نصوص الرسم (أرقام، وسوم، أسماء) ثم اضغط النتيجة للانتقال إليها.',
+  searchNone: 'لا نتائج.',
+  searchMore: (shown, total) => `عُرض ${shown} من ${total} نتيجة. دقّق البحث لتضييقها.`,
+  measure: 'قياس',
+  measureFirst: 'اضغط النقطة الأولى (تلتصق بأقرب رأس).',
+  measureSecond: 'اضغط النقطة الثانية.',
+  measureDistance: 'المسافة',
+  measureAngle: 'الزاوية',
+  measureUnitsUnknown: 'وحدة الرسم غير محددة في الملف؛ القيمة بوحدات الرسم نفسها.',
+  measureClear: 'مسح',
+  measureDone: 'إنهاء',
+  copy: 'نسخ',
+  copied: 'تم النسخ',
   zoomIn: 'تكبير',
   zoomOut: 'تصغير',
   fitView: 'ملاءمة الشاشة',
@@ -78,7 +111,8 @@ const ar: Strings = {
   noGeometry: 'لا يحتوي الملف على عناصر قابلة للعرض.',
   truncated: 'الرسم كبير جدًا فعُرض جزء منه فقط.',
   items: (n) => `${n} عنصر`,
-  unsupported: (list) => `عناصر لا يدعمها العارض بعد ولم تُرسم: ${list}`,
+  missingTitle: 'تنبيه: في الملف عناصر لم تُرسم هنا، فقد تنقصك معلومات منها:',
+  missingChip: (n) => `⚠ ${n} نوعًا من العناصر لم تُرسم — تفاصيل`,
   errors: {
     EMPTY: () => 'الملف فارغ.',
     NOT_DXF: () => 'هذا الملف ليس بصيغة DXF صالحة.',
@@ -108,6 +142,21 @@ const en: Strings = {
   showAll: 'Show all',
   hideAll: 'Hide all',
   searchLayers: 'Search layers…',
+  searchTitle: 'Search text',
+  searchTextsPlaceholder: 'Room number, tag, name…',
+  searchHint: 'Search all text in the drawing (numbers, tags, names), then tap a result to jump to it.',
+  searchNone: 'No results.',
+  searchMore: (shown, total) => `Showing ${shown} of ${total} results. Refine your search to narrow them.`,
+  measure: 'Measure',
+  measureFirst: 'Tap the first point (it snaps to the nearest vertex).',
+  measureSecond: 'Tap the second point.',
+  measureDistance: 'Distance',
+  measureAngle: 'Angle',
+  measureUnitsUnknown: 'The drawing does not specify its units; the value is in drawing units.',
+  measureClear: 'Clear',
+  measureDone: 'Done',
+  copy: 'Copy',
+  copied: 'Copied',
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
   fitView: 'Fit to screen',
@@ -128,7 +177,8 @@ const en: Strings = {
   noGeometry: 'This file has no drawable entities.',
   truncated: 'The drawing is very large, so only part of it is shown.',
   items: (n) => `${n} items`,
-  unsupported: (list) => `Not supported yet and not drawn: ${list}`,
+  missingTitle: 'Heads up: this file has items that are not drawn here, so some information may be missing:',
+  missingChip: (n) => `⚠ ${n} item types not drawn — details`,
   errors: {
     EMPTY: () => 'The file is empty.',
     NOT_DXF: () => 'This is not a valid DXF file.',

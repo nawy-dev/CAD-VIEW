@@ -180,6 +180,34 @@ async function act(page, fn) {
   check((await scaleOf(page)) / fitScale > 2.5, 'القرص بإصبعين يكبّر', `${((await scaleOf(page)) / fitScale).toFixed(2)}×`);
   await act(page, () => page.getByTestId('fit').click());
 
+  // بحث النصوص: يقفز العرض إلى النتيجة
+  await act(page, () => page.getByTestId('zoom-out').click());
+  await act(page, () => page.getByTestId('zoom-out').click());
+  await page.getByTestId('toggle-search').click();
+  const beforeSearch = await scaleOf(page);
+  await page.getByTestId('text-search').fill('النّوم'); // تشكيل: يجب أن يطابق "النوم"
+  const hits = page.getByTestId('search-results').locator('button');
+  check((await hits.count()) === 1, 'البحث يتجاهل التشكيل ويجد "غرفة النوم"', String(await hits.count()));
+  await act(page, () => hits.first().click());
+  check((await scaleOf(page)) > beforeSearch * 1.5, 'الضغط على النتيجة يكبّر نحو موضعها');
+  await page.getByTestId('text-search').fill('zzz-غير-موجود');
+  check((await page.getByTestId('search-results').count()) === 0, 'بحث بلا نتائج لا يعرض قائمة');
+  await page.keyboard.press('Escape');
+  await act(page, () => page.getByTestId('fit').click());
+
+  // أداة القياس
+  await page.getByTestId('toggle-measure').click();
+  check((await page.getByTestId('measure-bar').count()) === 1, 'شريط القياس يظهر');
+  const mb = await page.getByTestId('canvas').boundingBox();
+  await page.mouse.click(mb.x + mb.width * 0.35, mb.y + mb.height * 0.5);
+  await page.mouse.click(mb.x + mb.width * 0.65, mb.y + mb.height * 0.5);
+  await page.waitForTimeout(250);
+  const measured = (await page.getByTestId('measure-value').textContent()) ?? '';
+  check(/\d/.test(measured) && measured.includes('المسافة'), 'القياس يعرض مسافة بين نقطتين', measured.trim());
+  check(!(await page.getByTestId('measure-bar').textContent()).includes('Infinity'), 'قيمة القياس منتهية');
+  await page.getByTestId('toggle-measure').click();
+  check((await page.getByTestId('measure-bar').count()) === 0, 'إنهاء القياس يخفي الشريط');
+
   // المظهر واللغة
   await act(page, () => page.getByTestId('toggle-theme').click());
   check((await page.evaluate(() => document.documentElement.dataset.theme)) === 'light', 'تبديل المظهر للفاتح');
@@ -248,6 +276,26 @@ async function act(page, fn) {
 
   check(external.length === 0, 'لا طلبات لخارج التطبيق', external.join(', '));
   check(problems.length === 0, 'لا أخطاء ولا تحذيرات في الـ console', problems.join(' | '));
+  // شفافية: العناصر غير المرسومة تظهر بوضوح وتبقى شارتها بعد الإغلاق
+  const dxfNotice = [
+    '0','SECTION','2','ENTITIES',
+    '0','LINE','8','A','10','0','20','0','11','10','21','10',
+    '0','LINE','8','A','67','1','10','0','20','0','11','5','21','5',
+    '0','WIPEOUT','8','A',
+    '0','3DSOLID','8','A',
+    '0','ENDSEC','0','EOF','',
+  ].join('\n');
+  await act(page, () =>
+    page.getByTestId('file-input').setInputFiles({ name: 'notice.dxf', mimeType: 'application/dxf', buffer: Buffer.from(dxfNotice) }),
+  );
+  await page.waitForSelector('[data-testid=notes]');
+  const missingText = (await page.getByTestId('missing-list').textContent()) ?? '';
+  check(missingText.includes('ورقة الرسم'), 'عناصر ورقة الرسم تُذكر صراحةً', missingText.slice(0, 80));
+  check(missingText.includes('WIPEOUT') && missingText.includes('3DSOLID'), 'كل أنواع العناصر الناقصة مذكورة');
+  await page.getByTestId('notes').getByRole('button').click();
+  check((await page.getByTestId('notes-chip').count()) === 1, 'شارة دائمة بعد إغلاق التنبيه');
+  await page.getByTestId('notes-chip').click();
+  check((await page.getByTestId('notes').count()) === 1, 'الشارة تعيد فتح التفاصيل');
   await context.close();
 }
 

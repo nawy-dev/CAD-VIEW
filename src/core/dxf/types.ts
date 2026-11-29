@@ -180,6 +180,8 @@ export interface DxfBlock {
 export interface DxfDocument {
   /** قيمة $ACADVER مثل AC1027، إن وُجدت. */
   version?: string;
+  /** $INSUNITS: وحدة الرسم (1 بوصة، 2 قدم، 4 مم، 5 سم، 6 م...). */
+  units?: number;
   layers: DxfLayer[];
   blocks: Map<string, DxfBlock>;
   entities: DxfEntity[];

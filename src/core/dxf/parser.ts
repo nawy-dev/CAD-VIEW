@@ -818,13 +818,18 @@ function parseEntities(t: Tokens, records: Rec[], unsupported: Record<string, nu
 
 // ───────────────────────── الأقسام ─────────────────────────
 
-function parseHeader(t: Tokens, s: Section): string | undefined {
+function parseHeader(t: Tokens, s: Section): { version?: string; units?: number } {
+  const out: { version?: string; units?: number } = {};
   for (let i = s.start; i + 1 < s.end; i++) {
-    if (t.codes[i] === 9 && (t.values[i] as string).trim() === '$ACADVER') {
-      return (t.values[i + 1] as string).trim();
+    if (t.codes[i] !== 9) continue;
+    const name = (t.values[i] as string).trim();
+    if (name === '$ACADVER') out.version = (t.values[i + 1] as string).trim();
+    else if (name === '$INSUNITS') {
+      const u = int(t.values[i + 1] as string);
+      if (Number.isFinite(u)) out.units = u;
     }
   }
-  return undefined;
+  return out;
 }
 
 function parseLayers(t: Tokens, s: Section): DxfLayer[] {
@@ -891,16 +896,19 @@ export function parseDxf(text: string): DxfDocument {
   const doc: DxfDocument = { layers: [], blocks: new Map(), entities: [], unsupported: {} };
   for (const s of sections) {
     if (s.name === 'HEADER') {
-      const version = parseHeader(t, s);
-      if (version !== undefined) doc.version = version;
+      const header = parseHeader(t, s);
+      if (header.version !== undefined) doc.version = header.version;
+      if (header.units !== undefined) doc.units = header.units;
     } else if (s.name === 'TABLES') {
       doc.layers = parseLayers(t, s);
     } else if (s.name === 'BLOCKS') {
       doc.blocks = parseBlocks(t, s, doc.unsupported);
     } else if (s.name === 'ENTITIES') {
-      doc.entities = parseEntities(t, splitRecords(t, s.start, s.end), doc.unsupported).filter(
-        (e) => !e.paperSpace,
-      );
+      const all = parseEntities(t, splitRecords(t, s.start, s.end), doc.unsupported);
+      // عناصر ورقة الرسم (Layout) بإحداثيات الورقة لا الموديل: لا تُعرض مع الموديل، لكن تُحصى كي لا تضيع بصمت
+      const paper = all.filter((e) => e.paperSpace).length;
+      if (paper > 0) doc.unsupported['PAPERSPACE'] = paper;
+      doc.entities = all.filter((e) => !e.paperSpace);
     }
   }
   return doc;

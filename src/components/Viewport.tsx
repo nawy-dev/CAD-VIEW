@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 import type { Theme } from '../core/render/aci';
 import { drawScene } from '../core/render/draw';
+import { drawOverlay, EMPTY_OVERLAY, type Overlay } from '../core/render/overlay';
 import type { Scene } from '../core/scene/scene';
+import { snapToVertex } from '../core/scene/snap';
 import {
   DEFAULT_LIMITS,
   fitBounds,
@@ -23,9 +25,16 @@ interface Props {
   hidden: ReadonlySet<string>;
   theme: Theme;
   labels: { zoomIn: string; zoomOut: string; fitView: string };
+  /** أداة النقر: تحريك عادي أو قياس (النقرة تلتقط أقرب رأس وتستدعي onPick). */
+  tool?: 'pan' | 'measure';
+  onPick?: (x: number, y: number) => void;
+  overlay?: Overlay;
+  /** طلب تركيز العرض على موضع (يتغير seq مع كل طلب). */
+  focus?: { x: number; y: number; height: number; seq: number } | null;
 }
 
 interface Api {
+  focusOn(x: number, y: number, height: number): void;
   fit(): void;
   zoomBy(factor: number): void;
   schedule(): void;
@@ -49,12 +58,19 @@ const DOUBLE_TAP_MS = 320;
 const DOUBLE_TAP_DISTANCE = 32;
 
 /** شاشة العرض: Canvas مع تحريك (سحب)، تكبير (عجلة/قرص/نقر مزدوج/أزرار/لوحة مفاتيح) وملاءمة. */
-export function Viewport({ scene, hidden, theme, labels }: Props) {
+export function Viewport({ scene, hidden, theme, labels, tool = 'pan', onPick, overlay = EMPTY_OVERLAY, focus = null }: Props) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const coordRef = useRef<HTMLOutputElement | null>(null);
   const api = useRef<Api | null>(null);
-  const live = useRef<Pick<Props, 'scene' | 'hidden' | 'theme'>>({ scene, hidden, theme });
+  const live = useRef<Pick<Props, 'scene' | 'hidden' | 'theme' | 'tool' | 'onPick' | 'overlay'>>({
+    scene,
+    hidden,
+    theme,
+    tool,
+    onPick,
+    overlay,
+  });
   const internals = useRef<Internals>({
     view: { scale: 1, tx: 0, ty: 0 },
     limits: DEFAULT_LIMITS,
@@ -68,7 +84,7 @@ export function Viewport({ scene, hidden, theme, labels }: Props) {
   });
 
   // أحدث خصائص متاحة لمعالجات الأحداث بدون إعادة ربطها
-  live.current = { scene, hidden, theme };
+  live.current = { scene, hidden, theme, tool, onPick, overlay };
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -103,6 +119,7 @@ export function Viewport({ scene, hidden, theme, labels }: Props) {
         hiddenLayers,
         interactive: s.interactive,
       });
+      if (live.current.overlay) drawOverlay(ctx, s.view, live.current.overlay, BACKGROUND[currentTheme]);
       wrap.dataset['ready'] = 'true';
       wrap.dataset['scale'] = String(s.view.scale);
       if (!s.interactive) wrap.dataset['drawn'] = String(Number(wrap.dataset['drawn'] ?? 0) + 1);
@@ -131,6 +148,16 @@ export function Viewport({ scene, hidden, theme, labels }: Props) {
       }
       s.view = fitBounds(current.bounds, s.width, s.height);
       s.limits = limitsFor(s.view.scale);
+      s.needsFit = false;
+      schedule();
+    };
+
+    const focusOn = (x: number, y: number, height: number) => {
+      if (s.width === 0) return;
+      // نص بارتفاع ~22 بكسل: كافٍ للقراءة مع إبقاء المحيط ظاهرًا
+      const target = Math.min(s.limits.max, Math.max(s.limits.min, 22 / Math.max(height, 1e-9)));
+      const scale = Math.max(target, s.view.scale);
+      s.view = { scale, tx: s.width / 2 - x * scale, ty: s.height / 2 + y * scale };
       s.needsFit = false;
       schedule();
     };
@@ -239,8 +266,16 @@ export function Viewport({ scene, hidden, theme, labels }: Props) {
       if (pointers.size === 2) startPinch();
       if (pointers.size === 0) delete wrap.dataset['dragging'];
 
-      // نقر مزدوج (ماوس أو لمس): تكبير عند نقطة النقر
-      if (wasTap && tapPoint) {
+      // وضع القياس: النقرة تلتقط أقرب رأس (أو النقطة نفسها) وتُسلَّم للتطبيق
+      if (wasTap && tapPoint && live.current.tool === 'measure') {
+        const { scene: current, hidden: hiddenLayers, onPick: pick } = live.current;
+        if (current && pick) {
+          const [wx, wy] = screenToWorld(s.view, tapPoint.x, tapPoint.y);
+          const snapped = snapToVertex(current, hiddenLayers, wx, wy, 14 / s.view.scale);
+          pick(snapped ? snapped[0] : wx, snapped ? snapped[1] : wy);
+        }
+      } else if (wasTap && tapPoint) {
+        // نقر مزدوج (ماوس أو لمس): تكبير عند نقطة النقر
         if (
           lastTap &&
           tapPoint.t - lastTap.t < DOUBLE_TAP_MS &&
@@ -311,7 +346,7 @@ export function Viewport({ scene, hidden, theme, labels }: Props) {
     observer.observe(wrap);
     resize();
 
-    api.current = { fit, zoomBy, schedule };
+    api.current = { focusOn, fit, zoomBy, schedule };
 
     return () => {
       api.current = null;
@@ -333,13 +368,17 @@ export function Viewport({ scene, hidden, theme, labels }: Props) {
     api.current?.fit();
   }, [scene]);
 
-  // تغيّر الطبقات المرئية أو المظهر: إعادة رسم فقط
+  // تغيّر الطبقات المرئية أو المظهر أو العناصر المرسومة فوق الرسم: إعادة رسم فقط
   useEffect(() => {
     api.current?.schedule();
-  }, [hidden, theme]);
+  }, [hidden, theme, overlay]);
+
+  useEffect(() => {
+    if (focus) api.current?.focusOn(focus.x, focus.y, focus.height);
+  }, [focus]);
 
   return (
-    <div className="viewport" ref={wrapRef} tabIndex={0} data-testid="viewport" data-ready="false">
+    <div className="viewport" ref={wrapRef} tabIndex={0} data-testid="viewport" data-ready="false" data-tool={tool}>
       <canvas ref={canvasRef} data-testid="canvas" />
       <output ref={coordRef} className="coords" aria-live="off" />
       <div className="zoom-controls" role="group">

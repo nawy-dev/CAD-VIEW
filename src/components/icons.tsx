@@ -107,3 +107,17 @@ export const LogoMark = () => (
     <path d="M178 334 334 178" stroke="var(--logo-line)" strokeWidth="14" strokeLinecap="round" />
   </svg>
 );
+
+export const IconSearch = () => (
+  <svg {...base}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m16 16 4.5 4.5" />
+  </svg>
+);
+
+export const IconRuler = () => (
+  <svg {...base}>
+    <path d="m3 17 14-14 4 4L7 21l-4-4z" />
+    <path d="m8 10 2 2m1-5 2 2m-7 5 2 2" />
+  </svg>
+);

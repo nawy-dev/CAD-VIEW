@@ -202,6 +202,37 @@ p {
   color: var(--warn);
 }
 
+.banner.note .note-body {
+  max-height: 38vh;
+  overflow-y: auto;
+}
+
+.banner.note .note-title {
+  font-weight: 600;
+  margin-block: 0.2rem;
+}
+
+.banner.note ul.missing {
+  margin: 0;
+  padding-inline-start: 1.1rem;
+  line-height: 1.55;
+}
+
+.banner.note ul.missing span {
+  color: var(--muted, inherit);
+}
+
+button.banner.note.chip {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  min-height: 2.5rem;
+}
+
 /* ───── منطقة العرض ───── */
 .stage {
   grid-area: stage;
@@ -621,4 +652,74 @@ p {
     transition: none;
     animation-duration: 3s;
   }
+}
+
+/* ───── بحث النصوص والقياس ───── */
+.hit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.hit:hover,
+.hit[data-active='true'] {
+  background: color-mix(in srgb, var(--accent, #ff8a00) 18%, transparent);
+}
+
+.hit-text {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hit-layer {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.viewport[data-tool='measure'] canvas {
+  cursor: crosshair;
+}
+
+.measure-bar {
+  position: absolute;
+  inset-inline: 0.5rem;
+  bottom: 2.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  font-size: 0.92rem;
+  max-width: calc(100% - 4.5rem);
+}
+
+.measure-bar small {
+  flex-basis: 100%;
+  color: var(--warn);
+}
+
+.measure-actions {
+  display: flex;
+  gap: 0.4rem;
+  margin-inline-start: auto;
 }

@@ -1,0 +1,115 @@
+/** وصف مفهوم لأنواع العناصر التي لم تُرسم، كي لا يفاجأ المستخدم بمعلومات ناقصة. نقي بلا React. */
+
+export type Lang = 'ar' | 'en';
+
+interface Entry {
+  ar: [label: string, hint: string];
+  en: [label: string, hint: string];
+}
+
+const SOLID_HINT = {
+  ar: 'بيانات ثلاثية الأبعاد مغلقة لا يمكن عرضها هنا. افتح الملف في AutoCAD أو صدّره بصيغة أخرى.',
+  en: 'Closed 3D data that cannot be shown here. Open the file in AutoCAD or export it differently.',
+};
+
+const KNOWN: Record<string, Entry> = {
+  '3DSOLID': { ar: ['مجسمات ثلاثية الأبعاد (3DSOLID)', SOLID_HINT.ar], en: ['3D solids (3DSOLID)', SOLID_HINT.en] },
+  BODY: { ar: ['مجسمات (BODY)', SOLID_HINT.ar], en: ['Solids (BODY)', SOLID_HINT.en] },
+  REGION: { ar: ['مناطق (REGION)', SOLID_HINT.ar], en: ['Regions (REGION)', SOLID_HINT.en] },
+  SURFACE: { ar: ['أسطح (SURFACE)', SOLID_HINT.ar], en: ['Surfaces (SURFACE)', SOLID_HINT.en] },
+  ACAD_PROXY_ENTITY: {
+    ar: ['كائنات من برنامج إضافي (Proxy)', 'تحتاج البرنامج الذي أنشأها. في AutoCAD يمكن تفجيرها (EXPLODE) أو تصديرها.'],
+    en: ['Third-party objects (Proxy)', 'They need the application that created them. In AutoCAD, EXPLODE or export them.'],
+  },
+  WIPEOUT: {
+    ar: ['أقنعة تغطية (WIPEOUT)', 'تُخفي في الأصل ما تحتها؛ قد ترى هنا خطوطًا كانت مغطّاة.'],
+    en: ['Cover masks (WIPEOUT)', 'They hide what is beneath in the original; you may see lines that were covered.'],
+  },
+  IMAGE: {
+    ar: ['صور مرجعية (IMAGE)', 'الصور الخارجية المرتبطة بالرسم غير معروضة.'],
+    en: ['Reference images (IMAGE)', 'Externally linked images are not shown.'],
+  },
+  OLE2FRAME: {
+    ar: ['كائنات مضمَّنة (OLE)', 'جداول أو صور مضمَّنة من برامج أخرى غير معروضة.'],
+    en: ['Embedded objects (OLE)', 'Tables or pictures embedded from other programs are not shown.'],
+  },
+  ACAD_TABLE: {
+    ar: ['جداول (TABLE)', 'محتوى الجدول (النصوص والأرقام) لا يظهر. تحقق منه في البرنامج الأصلي.'],
+    en: ['Tables (TABLE)', 'Table contents (text and numbers) are not shown. Check them in the original program.'],
+  },
+  TABLE: {
+    ar: ['جداول (TABLE)', 'محتوى الجدول (النصوص والأرقام) لا يظهر. تحقق منه في البرنامج الأصلي.'],
+    en: ['Tables (TABLE)', 'Table contents (text and numbers) are not shown. Check them in the original program.'],
+  },
+  MLINE: {
+    ar: ['خطوط متعددة (MLINE)', 'الخطوط المتوازية المتعددة لم تُرسم.'],
+    en: ['Multilines (MLINE)', 'Parallel multi-lines are not drawn.'],
+  },
+  DIMENSION: {
+    ar: ['أبعاد (DIMENSION)', 'أبعاد بلا رسم مرفق؛ قيمها لا تظهر.'],
+    en: ['Dimensions (DIMENSION)', 'Dimensions without an attached drawing; their values are not shown.'],
+  },
+  VIEWPORT: {
+    ar: ['نوافذ عرض (VIEWPORT)', 'نوافذ ورقة الرسم لا تُعرض.'],
+    en: ['Viewports (VIEWPORT)', 'Layout viewports are not shown.'],
+  },
+  PAPERSPACE: {
+    ar: ['عناصر ورقة الرسم (Layout)', 'إطار الرسم وجدول البيانات وملاحظات الطباعة تقع غالبًا هنا. العارض يعرض الموديل فقط.'],
+    en: ['Layout (paper space) items', 'The title block, data table and print notes usually live here. The viewer shows model space only.'],
+  },
+  'HATCH(pattern)': {
+    ar: ['تهشير بنمط', 'تظهر حدوده فقط دون النمط الداخلي.'],
+    en: ['Pattern hatches', 'Only the boundary is drawn, not the inner pattern.'],
+  },
+  'MULTILEADER(text)': {
+    ar: ['نص خطوط إشارة متعددة', 'خطوطها مرسومة لكن نصها لم يُقرأ.'],
+    en: ['Multileader text', 'Their lines are drawn but their text could not be read.'],
+  },
+  'POLYLINE(MESH)': {
+    ar: ['شبكات ثلاثية الأبعاد', 'لم تُرسم.'],
+    en: ['3D meshes', 'Not drawn.'],
+  },
+  'INSERT(missing block)': {
+    ar: ['كتل ناقصة التعريف', 'رمز مستخدم في الرسم لكن تعريفه غير موجود في الملف، فلم يظهر.'],
+    en: ['Blocks with missing definition', 'A symbol is used but its definition is not in the file, so it is not shown.'],
+  },
+  'INSERT(array too large)': {
+    ar: ['مصفوفات كتل ضخمة', 'تكرار كتلة بعدد كبير جدًا، فلم يُرسم.'],
+    en: ['Very large block arrays', 'A block repeated an extreme number of times, so it was not drawn.'],
+  },
+  'INSERT(depth)': {
+    ar: ['كتل متداخلة بعمق مفرط', 'لم تُرسم.'],
+    en: ['Excessively nested blocks', 'Not drawn.'],
+  },
+  'INSERT(cycle)': {
+    ar: ['كتل تشير إلى نفسها', 'لم تُرسم.'],
+    en: ['Self-referencing blocks', 'Not drawn.'],
+  },
+};
+
+export interface MissingItem {
+  type: string;
+  count: number;
+  label: string;
+  hint: string;
+}
+
+/** يحوّل عدّاد الأنواع غير المرسومة إلى عناصر مفهومة مرتبة بالأكثر، بلا اقتطاع. */
+export function describeUnsupported(unsupported: Readonly<Record<string, number>>, lang: Lang): MissingItem[] {
+  return Object.entries(unsupported)
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([type, count]) => {
+      const known = KNOWN[type];
+      if (known) {
+        const [label, hint] = known[lang];
+        return { type, count, label, hint };
+      }
+      return {
+        type,
+        count,
+        label: type,
+        hint: lang === 'ar' ? 'نوع لا يدعمه العارض بعد.' : 'A type the viewer does not support yet.',
+      };
+    });
+}

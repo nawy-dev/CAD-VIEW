@@ -9,13 +9,18 @@ import {
 } from 'react';
 import { Drawer } from './components/Drawer';
 import { EmptyState } from './components/EmptyState';
-import { IconAlert, IconClock, IconGlobe, IconLayers, IconMoon, IconOpen, IconSun, LogoMark } from './components/icons';
+import { IconSearch, IconRuler, IconAlert, IconClock, IconGlobe, IconLayers, IconMoon, IconOpen, IconSun, LogoMark } from './components/icons';
 import { LayerPanel } from './components/LayerPanel';
+import { SearchPanel } from './components/SearchPanel';
+import { EMPTY_OVERLAY, type Overlay } from './core/render/overlay';
+import { formatLength, measure, unitsKnown } from './core/scene/measure';
+import type { TextHit } from './core/scene/search';
 import { RecentList } from './components/RecentList';
 import { BACKGROUND, Viewport } from './components/Viewport';
 import type { Theme } from './core/render/aci';
 import type { RecentEntry } from './core/storage/recent';
 import { formatBytes, formatCount } from './i18n/format';
+import { describeUnsupported } from './i18n/unsupported';
 import { isLang, strings, type Lang } from './i18n/strings';
 import { dwgEnabled } from './loader/dwg/registry';
 import { openDrawingFile, toErrorInfo, type Drawing, type ErrorInfo, type OpenStage } from './loader/openDrawing';
@@ -24,7 +29,7 @@ import { recentFiles } from './state/services';
 
 const isTheme = (v: string): v is Theme => v === 'dark' || v === 'light';
 
-type Panel = 'layers' | 'recent' | null;
+type Panel = 'layers' | 'recent' | 'search' | null;
 
 /** ننتظر رسم الشاشة (أو 100ms كحد أقصى) ليظهر مؤشر التحميل قبل التحليل الثقيل. */
 const nextPaint = () =>
@@ -59,6 +64,11 @@ export function App() {
   const [stage, setStage] = useState<OpenStage | null>(null);
   const [error, setError] = useState<ErrorInfo | null>(null);
   const [notesDismissed, setNotesDismissed] = useState(false);
+  const [tool, setTool] = useState<'pan' | 'measure'>('pan');
+  const [points, setPoints] = useState<Array<[number, number]>>([]);
+  const [marker, setMarker] = useState<[number, number] | null>(null);
+  const [focus, setFocus] = useState<{ x: number; y: number; height: number; seq: number } | null>(null);
+  const [copied, setCopied] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
   const [recent, setRecent] = useState<RecentEntry[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -114,6 +124,10 @@ export function App() {
         setDrawing(next);
         setHidden(new Set(next.scene.layers.filter((l) => l.hiddenByDefault).map((l) => l.name)));
         setNotesDismissed(false);
+        setTool('pan');
+        setPoints([]);
+        setMarker(null);
+        setFocus(null);
         setPanel(null);
         // الحفظ في الأخيرة لا يُبقي مؤشر التحميل ظاهرًا
         void (remember ? recentFiles.add(name, data).catch(() => null) : Promise.resolve()).then(refreshRecent);
@@ -201,20 +215,44 @@ export function App() {
   const layers = drawing?.scene.layers ?? [];
   const visibleLayers = layers.filter((l) => !hidden.has(l.name)).length;
 
+  const missing = useMemo(
+    () => (drawing ? describeUnsupported(drawing.scene.stats.unsupported, lang) : []),
+    [drawing, lang],
+  );
   const notes = useMemo(() => {
-    if (!drawing || notesDismissed) return [];
+    if (!drawing) return [];
     const { stats } = drawing.scene;
     const out: string[] = [];
     if (stats.primitives === 0) out.push(t.noGeometry);
     if (stats.truncated) out.push(t.truncated);
-    const list = Object.entries(stats.unsupported)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 6)
-      .map(([type, n]) => `${type}×${formatCount(n)}`)
-      .join(lang === 'ar' ? '، ' : ', ');
-    if (list) out.push(t.unsupported(list));
     return out;
-  }, [drawing, notesDismissed, t, lang]);
+  }, [drawing, t]);
+  const hasNotice = notes.length > 0 || missing.length > 0;
+
+  const measurement = points.length === 2 ? measure(points[0] as [number, number], points[1] as [number, number]) : null;
+  const measureText = measurement ? formatLength(measurement.distance, drawing?.units, lang) : null;
+  const overlay: Overlay = useMemo(
+    () => (marker || points.length > 0 ? { marker, points, label: measureText } : EMPTY_OVERLAY),
+    [marker, points, measureText],
+  );
+  const onMeasurePick = (x: number, y: number) => setPoints((cur) => (cur.length >= 2 ? [[x, y]] : [...cur, [x, y]]));
+  const onSearchPick = (hit: TextHit) => {
+    setMarker([hit.x, hit.y]);
+    setFocus((cur) => ({ x: hit.x, y: hit.y, height: hit.height, seq: (cur?.seq ?? 0) + 1 }));
+    // على الشاشات الضيقة تغطي اللوحة العرض: نغلقها ليظهر الموضع
+    if (window.matchMedia('(max-width: 720px)').matches) setPanel(null);
+  };
+  const copyMeasurement = async () => {
+    if (!measurement || !measureText) return;
+    const text = `${t.measureDistance}: ${measureText} | ΔX ${measurement.dx.toFixed(3)} | ΔY ${measurement.dy.toFixed(3)} | ${t.measureAngle}: ${measurement.angle.toFixed(1)}°`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // الحافظة غير متاحة: المستخدم يرى القيمة على الشاشة
+    }
+  };
 
   const togglePanel = (p: Exclude<Panel, null>) => setPanel((cur) => (cur === p ? null : p));
 
@@ -269,6 +307,33 @@ export function App() {
         </button>
         <button
           type="button"
+          className="btn"
+          disabled={!drawing}
+          aria-pressed={panel === 'search'}
+          onClick={() => togglePanel('search')}
+          aria-label={t.searchTitle}
+          data-testid="toggle-search"
+        >
+          <IconSearch />
+          <span className="btn-label">{t.searchTitle}</span>
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={!drawing}
+          aria-pressed={tool === 'measure'}
+          onClick={() => {
+            setTool((cur) => (cur === 'measure' ? 'pan' : 'measure'));
+            setPoints([]);
+          }}
+          aria-label={t.measure}
+          data-testid="toggle-measure"
+        >
+          <IconRuler />
+          <span className="btn-label">{t.measure}</span>
+        </button>
+        <button
+          type="button"
           className="icon-btn"
           onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
           aria-label={theme === 'dark' ? t.toLight : t.toDark}
@@ -309,18 +374,43 @@ export function App() {
           </button>
         </div>
       )}
-      {notes.length > 0 && (
+      {hasNotice && !notesDismissed && (
         <div className="banner note" role="status" data-testid="notes">
           <IconAlert />
-          <div>
+          <div className="note-body">
             {notes.map((n) => (
               <p key={n}>{n}</p>
             ))}
+            {missing.length > 0 && (
+              <>
+                <p className="note-title">{t.missingTitle}</p>
+                <ul className="missing" data-testid="missing-list">
+                  {missing.map((m) => (
+                    <li key={m.type}>
+                      <strong>
+                        {m.label} ×{formatCount(m.count)}
+                      </strong>
+                      <span> — {m.hint}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </div>
           <button type="button" className="btn small" onClick={() => setNotesDismissed(true)}>
             {t.dismiss}
           </button>
         </div>
+      )}
+      {hasNotice && notesDismissed && (
+        <button
+          type="button"
+          className="banner note chip"
+          data-testid="notes-chip"
+          onClick={() => setNotesDismissed(false)}
+        >
+          {missing.length > 0 ? t.missingChip(formatCount(missing.length)) : `⚠ ${notes[0] ?? ''}`}
+        </button>
       )}
 
       <main className="stage">
@@ -329,7 +419,48 @@ export function App() {
           hidden={hidden}
           theme={theme}
           labels={{ zoomIn: t.zoomIn, zoomOut: t.zoomOut, fitView: t.fitView }}
+          tool={tool}
+          onPick={onMeasurePick}
+          overlay={overlay}
+          focus={focus}
         />
+        {tool === 'measure' && drawing && (
+          <div className="measure-bar" role="status" data-testid="measure-bar">
+            {measurement && measureText ? (
+              <>
+                <strong data-testid="measure-value">
+                  {t.measureDistance}: {measureText}
+                </strong>
+                <span dir="ltr">
+                  ΔX {measurement.dx.toFixed(2)} · ΔY {measurement.dy.toFixed(2)} · {measurement.angle.toFixed(1)}°
+                </span>
+              </>
+            ) : (
+              <span>{points.length === 0 ? t.measureFirst : t.measureSecond}</span>
+            )}
+            {!unitsKnown(drawing.units) && <small>{t.measureUnitsUnknown}</small>}
+            <span className="measure-actions">
+              {measurement && (
+                <button type="button" className="btn small" onClick={() => void copyMeasurement()}>
+                  {copied ? t.copied : t.copy}
+                </button>
+              )}
+              <button type="button" className="btn small" onClick={() => setPoints([])}>
+                {t.measureClear}
+              </button>
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => {
+                  setTool('pan');
+                  setPoints([]);
+                }}
+              >
+                {t.measureDone}
+              </button>
+            </span>
+          </div>
+        )}
         {!drawing && !busy && (
           <EmptyState
             t={t}
@@ -362,6 +493,15 @@ export function App() {
             onShowAll={() => setHidden(new Set())}
             onHideAll={() => setHidden(new Set(layers.map((l) => l.name)))}
           />
+        </Drawer>
+        <Drawer
+          title={t.searchTitle}
+          open={panel === 'search'}
+          closeLabel={t.close}
+          onClose={() => setPanel(null)}
+          testId="search-drawer"
+        >
+          <SearchPanel scene={drawing?.scene ?? null} hidden={hidden} t={t} onPick={onSearchPick} />
         </Drawer>
         <Drawer
           title={t.recentTitle}
