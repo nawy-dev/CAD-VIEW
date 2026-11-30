@@ -141,7 +141,7 @@ async function act(page, fn) {
   check((await inkPixels(page)) !== inkBeforePan, 'السحب يحرّك الرسم');
 
   await act(page, () => page.getByTestId('fit').click());
-  check(Math.abs((await scaleOf(page)) - fitScale) < 1e-6, 'زر الملاءمة يعيد العرض الأصلي');
+  check(Math.abs((await scaleOf(page)) - fitScale) < 1e-6, 'زر الملاءمة يعيد العرض الأصلي', `${await scaleOf(page)} vs ${fitScale}`);
 
   await act(page, () => page.mouse.dblclick(cx, cy));
   check(Math.abs((await scaleOf(page)) / fitScale - 2) < 1e-6, 'النقر المزدوج يكبّر ×2');
@@ -258,7 +258,8 @@ async function act(page, fn) {
   const recentItems = page.locator('[data-testid=empty] [data-testid=recent-item]');
   check((await recentItems.count()) === 2, 'الملفان الأخيران محفوظان بعد إعادة التحميل', String(await recentItems.count()));
   await recentItems.first().click();
-  await page.waitForFunction(() => document.querySelector('[data-testid=viewport]').dataset.ready === 'true');
+  await page.waitForFunction(() => document.querySelector('[data-testid=file-name]')?.textContent === 'example-2013.dwg', null, { timeout: 30000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector('[data-testid=viewport]')?.dataset.ready === 'true');
   check((await page.getByTestId('file-name').textContent()) === 'example-2013.dwg', 'إعادة فتح DWG من الملفات الأخيرة');
 
   // الأوفلاين: نتأكد أن الـ service worker يتحكم ثم نقطع الشبكة

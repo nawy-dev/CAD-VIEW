@@ -723,3 +723,11 @@ button.banner.note.chip {
   gap: 0.4rem;
   margin-inline-start: auto;
 }
+
+/* زر التشخيص داخل الشريط السفلي: لا يرفع ارتفاعه (يغيّر ملاءمة العرض) */
+.statusbar .btn {
+  min-height: 0;
+  height: 18px;
+  padding: 0 0.5rem;
+  font-size: 0.72rem;
+}

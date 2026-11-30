@@ -115,7 +115,7 @@ export function App() {
       setBusy(true);
       setStage(null);
       setError(null);
-      const fileName = nameOverride.current ?? name;
+      let fileName = name; // قد تغيّره دالة القراءة (nameOverride) عند الفتح من الأخيرة
       const t0 = performance.now();
       const timings: OpenTimings = { read: 0, total: 0 };
       const device = {
@@ -129,6 +129,7 @@ export function App() {
       try {
         const data = await read();
         bytes = data.byteLength;
+        fileName = nameOverride.current ?? name;
         timings.read = performance.now() - t0;
         await nextPaint();
         if (mine !== token.current) return;
