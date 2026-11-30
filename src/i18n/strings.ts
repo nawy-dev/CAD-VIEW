@@ -36,6 +36,8 @@ export interface Strings {
   measureDone: string;
   copy: string;
   copied: string;
+  reportCopy: string;
+  reportManual: string;
   zoomIn: string;
   zoomOut: string;
   fitView: string;
@@ -95,6 +97,8 @@ const ar: Strings = {
   measureDone: 'إنهاء',
   copy: 'نسخ',
   copied: 'تم النسخ',
+  reportCopy: 'نسخ تقرير التشخيص',
+  reportManual: 'انسخ التقرير يدويًا:',
   zoomIn: 'تكبير',
   zoomOut: 'تصغير',
   fitView: 'ملاءمة الشاشة',
@@ -163,6 +167,8 @@ const en: Strings = {
   measureDone: 'Done',
   copy: 'Copy',
   copied: 'Copied',
+  reportCopy: 'Copy diagnostic report',
+  reportManual: 'Copy the report manually:',
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
   fitView: 'Fit to screen',

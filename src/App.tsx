@@ -21,6 +21,7 @@ import type { Theme } from './core/render/aci';
 import type { RecentEntry } from './core/storage/recent';
 import { formatBytes, formatCount } from './i18n/format';
 import { describeUnsupported } from './i18n/unsupported';
+import { buildReport, type OpenTimings } from './core/diagnostics';
 import { isLang, strings, type Lang } from './i18n/strings';
 import { dwgEnabled } from './loader/dwg/registry';
 import { openDrawingFile, toErrorInfo, type Drawing, type ErrorInfo, type OpenStage } from './loader/openDrawing';
@@ -69,6 +70,8 @@ export function App() {
   const [marker, setMarker] = useState<[number, number] | null>(null);
   const [focus, setFocus] = useState<{ x: number; y: number; height: number; seq: number } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [report, setReport] = useState<string | null>(null);
+  const [reportCopied, setReportCopied] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
   const [recent, setRecent] = useState<RecentEntry[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -112,14 +115,45 @@ export function App() {
       setBusy(true);
       setStage(null);
       setError(null);
+      const fileName = nameOverride.current ?? name;
+      const t0 = performance.now();
+      const timings: OpenTimings = { read: 0, total: 0 };
+      const device = {
+        ...(navigator.hardwareConcurrency ? { cores: navigator.hardwareConcurrency } : {}),
+        ...((navigator as Navigator & { deviceMemory?: number }).deviceMemory
+          ? { memoryGb: (navigator as Navigator & { deviceMemory?: number }).deviceMemory as number }
+          : {}),
+        userAgent: navigator.userAgent,
+      };
+      let bytes = 0;
       try {
         const data = await read();
+        bytes = data.byteLength;
+        timings.read = performance.now() - t0;
         await nextPaint();
         if (mine !== token.current) return;
-        const next = await openDrawingFile(nameOverride.current ?? name, data, (s) => {
+        const t1 = performance.now();
+        const next = await openDrawingFile(fileName, data, (s) => {
+          timings[`${s}At` as 'convertAt' | 'parseAt' | 'buildAt'] = performance.now() - t1;
           if (mine === token.current) setStage(s);
         });
+        timings.total = performance.now() - t1;
         if (mine !== token.current) return;
+        setReport(
+          buildReport({
+            name: fileName,
+            bytes,
+            timings,
+            ...(next.version !== undefined ? { version: next.version } : {}),
+            ...(next.units !== undefined ? { units: next.units } : {}),
+            primitives: next.scene.stats.primitives,
+            texts: next.scene.texts.length,
+            layers: next.scene.layers.length,
+            truncated: next.scene.stats.truncated,
+            unsupported: next.scene.stats.unsupported,
+            device,
+          }),
+        );
         nameOverride.current = null;
         setDrawing(next);
         setHidden(new Set(next.scene.layers.filter((l) => l.hiddenByDefault).map((l) => l.name)));
@@ -132,7 +166,20 @@ export function App() {
         // الحفظ في الأخيرة لا يُبقي مؤشر التحميل ظاهرًا
         void (remember ? recentFiles.add(name, data).catch(() => null) : Promise.resolve()).then(refreshRecent);
       } catch (e) {
-        if (mine === token.current) setError(toErrorInfo(e));
+        if (mine === token.current) {
+          const info = toErrorInfo(e);
+          setError(info);
+          timings.total = performance.now() - t0;
+          setReport(
+            buildReport({
+              name: fileName,
+              bytes,
+              timings,
+              error: info.detail === undefined ? { code: info.code } : { code: info.code, detail: info.detail },
+              device,
+            }),
+          );
+        }
       } finally {
         if (mine === token.current) setBusy(false);
       }
@@ -535,6 +582,24 @@ export function App() {
         <span className="file-name" dir="auto" data-testid="file-name">
           {drawing?.name ?? ''}
         </span>
+        {report && (
+          <button
+            type="button"
+            className="btn small"
+            data-testid="copy-report"
+            onClick={() => {
+              void navigator.clipboard
+                .writeText(report)
+                .then(() => {
+                  setReportCopied(true);
+                  window.setTimeout(() => setReportCopied(false), 1500);
+                })
+                .catch(() => window.prompt(t.reportManual, report));
+            }}
+          >
+            {reportCopied ? t.copied : t.reportCopy}
+          </button>
+        )}
         {drawing && (
           <span className="muted">
             <bdi>{t.items(formatCount(drawing.scene.stats.primitives))}</bdi> · <bdi>{formatBytes(drawing.size)}</bdi>

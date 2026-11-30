@@ -85,6 +85,7 @@ async function act(page, fn) {
   await page.waitForFunction(() => document.querySelector('[data-testid=viewport]').dataset.ready === 'true');
   await settled(page, 0);
   check((await page.getByTestId('file-name').textContent()) === 'sample.dxf', 'اسم الملف في الشريط السفلي');
+  check((await page.getByTestId('copy-report').count()) === 1, 'زر تقرير التشخيص متاح بعد فتح ملف');
   const ink = await inkPixels(page);
   check(ink > 3000, 'الرسم ظهر على الـ canvas', `${ink} px`);
   check(page.workers().length === 1, 'تحليل DXF وبناء المشهد يجريان داخل Web Worker', String(page.workers().length));
