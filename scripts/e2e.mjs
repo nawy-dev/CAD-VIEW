@@ -187,10 +187,12 @@ async function act(page, fn) {
   const beforeSearch = await scaleOf(page);
   await page.getByTestId('text-search').fill('النّوم'); // تشكيل: يجب أن يطابق "النوم"
   const hits = page.getByTestId('search-results').locator('button');
+  await hits.first().waitFor({ timeout: 5000 }).catch(() => {});
   check((await hits.count()) === 1, 'البحث يتجاهل التشكيل ويجد "غرفة النوم"', String(await hits.count()));
   await act(page, () => hits.first().click());
   check((await scaleOf(page)) > beforeSearch * 1.5, 'الضغط على النتيجة يكبّر نحو موضعها');
   await page.getByTestId('text-search').fill('zzz-غير-موجود');
+  await page.getByTestId('search-results').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
   check((await page.getByTestId('search-results').count()) === 0, 'بحث بلا نتائج لا يعرض قائمة');
   await page.keyboard.press('Escape');
   await act(page, () => page.getByTestId('fit').click());
