@@ -23,6 +23,8 @@ export interface Strings {
   searchTextsPlaceholder: string;
   searchHint: string;
   searchNone: string;
+  searchHidden: (n: string) => string;
+  searchTruncated: string;
   searchMore: (shown: string, total: string) => string;
   measure: string;
   measureFirst: string;
@@ -80,6 +82,8 @@ const ar: Strings = {
   searchTextsPlaceholder: 'رقم غرفة، وسم، اسم…',
   searchHint: 'ابحث في كل نصوص الرسم (أرقام، وسوم، أسماء) ثم اضغط النتيجة للانتقال إليها.',
   searchNone: 'لا نتائج.',
+  searchHidden: (n) => `${n} نتيجة إضافية في طبقات مخفية. أظهر الطبقة لتراها.`,
+  searchTruncated: 'الرسم كبير فاقتُطع جزء منه، فقد توجد نصوص لم تُفهرس. لا تعتمد على "لا نتائج".',
   searchMore: (shown, total) => `عُرض ${shown} من ${total} نتيجة. دقّق البحث لتضييقها.`,
   measure: 'قياس',
   measureFirst: 'اضغط النقطة الأولى (تلتصق بأقرب رأس).',
@@ -146,6 +150,8 @@ const en: Strings = {
   searchTextsPlaceholder: 'Room number, tag, name…',
   searchHint: 'Search all text in the drawing (numbers, tags, names), then tap a result to jump to it.',
   searchNone: 'No results.',
+  searchHidden: (n) => `${n} more matches are on hidden layers. Show the layer to see them.`,
+  searchTruncated: 'The drawing was too large and part of it was cut, so some text may not be indexed. Do not rely on "no results".',
   searchMore: (shown, total) => `Showing ${shown} of ${total} results. Refine your search to narrow them.`,
   measure: 'Measure',
   measureFirst: 'Tap the first point (it snaps to the nearest vertex).',

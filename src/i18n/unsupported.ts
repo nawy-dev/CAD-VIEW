@@ -74,8 +74,8 @@ const KNOWN: Record<string, Entry> = {
     en: ['Blocks with missing definition', 'A symbol is used but its definition is not in the file, so it is not shown.'],
   },
   'INSERT(array too large)': {
-    ar: ['مصفوفات كتل ضخمة', 'تكرار كتلة بعدد كبير جدًا، فلم يُرسم.'],
-    en: ['Very large block arrays', 'A block repeated an extreme number of times, so it was not drawn.'],
+    ar: ['مصفوفات كتل ضخمة', 'تكرار كتلة بعدد كبير جدًا؛ رُسمت أول نسخها فقط والباقي لم يُرسم.'],
+    en: ['Very large block arrays', 'A block repeated an extreme number of times; only the first copies were drawn.'],
   },
   'INSERT(depth)': {
     ar: ['كتل متداخلة بعمق مفرط', 'لم تُرسم.'],

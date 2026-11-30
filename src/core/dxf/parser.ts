@@ -813,6 +813,7 @@ function parseEntities(t: Tokens, records: Rec[], unsupported: Record<string, nu
         unsupported[r.type] = (unsupported[r.type] ?? 0) + 1;
     }
   }
+  // العناصر الخفية (60=1) مخفية أصلًا في AutoCAD نفسه، فإسقاطها مطابق لما يراه من فتح الملف الأصلي (مقصود)
   return out.filter((e) => !e.invisible);
 }
 

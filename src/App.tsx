@@ -235,7 +235,13 @@ export function App() {
     () => (marker || points.length > 0 ? { marker, points, label: measureText } : EMPTY_OVERLAY),
     [marker, points, measureText],
   );
-  const onMeasurePick = (x: number, y: number) => setPoints((cur) => (cur.length >= 2 ? [[x, y]] : [...cur, [x, y]]));
+  const onMeasurePick = (x: number, y: number) =>
+    setPoints((cur) => {
+      if (cur.length >= 2) return [[x, y]];
+      const first = cur[0];
+      if (first && first[0] === x && first[1] === y) return cur; // نقرة مزدوجة على نفس الرأس
+      return [...cur, [x, y]];
+    });
   const onSearchPick = (hit: TextHit) => {
     setMarker([hit.x, hit.y]);
     setFocus((cur) => ({ x: hit.x, y: hit.y, height: hit.height, seq: (cur?.seq ?? 0) + 1 }));
@@ -244,7 +250,7 @@ export function App() {
   };
   const copyMeasurement = async () => {
     if (!measurement || !measureText) return;
-    const text = `${t.measureDistance}: ${measureText} | ΔX ${measurement.dx.toFixed(3)} | ΔY ${measurement.dy.toFixed(3)} | ${t.measureAngle}: ${measurement.angle.toFixed(1)}°`;
+    const text = `${t.measureDistance}: ${measureText} | ΔX ${formatLength(Math.abs(measurement.dx), drawing?.units, lang)} | ΔY ${formatLength(Math.abs(measurement.dy), drawing?.units, lang)} | ${t.measureAngle}: ${measurement.angle.toFixed(1)}°`;
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);

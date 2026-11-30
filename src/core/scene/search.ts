@@ -26,11 +26,25 @@ export interface TextHit {
 
 export interface SearchResult {
   hits: TextHit[];
+  /** مطابقات وُجدت في طبقات مخفية (لا تظهر في hits) كي لا يظن المستخدم أن النص غير موجود. */
+  hiddenMatches: number;
   /** إجمالي المطابقات (قد يزيد عن hits عند بلوغ الحد). */
   total: number;
 }
 
-/** يبحث في نصوص المشهد (الطبقات المخفية مستثناة). المطابقة التامة ثم البادئة ثم الاحتواء. */
+const normalizedCache = new WeakMap<Scene, string[]>();
+
+/** النصوص المطبَّعة تُحسب مرة واحدة لكل مشهد (التطبيع هو الجزء الثقيل عند كل ضغطة مفتاح). */
+function normalizedTexts(scene: Scene): string[] {
+  let cached = normalizedCache.get(scene);
+  if (!cached) {
+    cached = scene.texts.map((t) => normalizeSearch(t.lines.join(' ')));
+    normalizedCache.set(scene, cached);
+  }
+  return cached;
+}
+
+/** يبحث في نصوص المشهد. المطابقة التامة ثم البادئة ثم الاحتواء. الطبقات المخفية تُعدّ ولا تُعرض. */
 export function searchTexts(
   scene: Scene,
   query: string,
@@ -38,21 +52,24 @@ export function searchTexts(
   limit = 200,
 ): SearchResult {
   const needle = normalizeSearch(query);
-  if (needle === '') return { hits: [], total: 0 };
+  if (needle === '') return { hits: [], total: 0, hiddenMatches: 0 };
+  const normalized = normalizedTexts(scene);
   const ranked: Array<{ rank: number; order: number; hit: TextHit }> = [];
   let total = 0;
-  let order = 0;
-  for (const t of scene.texts) {
-    order++;
-    if (isHidden(hidden, t.layer, t.via)) continue;
-    const text = t.lines.join(' ');
-    const hay = normalizeSearch(text);
+  let hiddenMatches = 0;
+  for (let order = 0; order < scene.texts.length; order++) {
+    const hay = normalized[order] as string;
     const at = hay.indexOf(needle);
     if (at < 0) continue;
+    const t = scene.texts[order] as Scene['texts'][number];
+    if (isHidden(hidden, t.layer, t.via)) {
+      hiddenMatches++;
+      continue;
+    }
     total++;
     const rank = hay === needle ? 0 : at === 0 ? 1 : 2;
-    ranked.push({ rank, order, hit: { text, layer: t.layer, x: t.x, y: t.y, height: t.height } });
+    ranked.push({ rank, order, hit: { text: t.lines.join(' '), layer: t.layer, x: t.x, y: t.y, height: t.height } });
   }
   ranked.sort((a, b) => a.rank - b.rank || a.order - b.order);
-  return { hits: ranked.slice(0, limit).map((r) => r.hit), total };
+  return { hits: ranked.slice(0, limit).map((r) => r.hit), total, hiddenMatches };
 }

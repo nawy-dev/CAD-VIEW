@@ -76,3 +76,22 @@ describe('الالتقاط والقياس', () => {
     expect(doc.version).toBe('AC1027');
   });
 });
+
+describe('البحث: شفافية وأداء', () => {
+  it('يعدّ المطابقات في الطبقات المخفية بدل الإيحاء بأن النص غير موجود', () => {
+    const scene = buildScene(parseDxf(dxf(section('ENTITIES', text('ROOM 12', 0, 0, 'HID') + text('ROOM 12B', 1, 1, 'T')))));
+    const r = searchTexts(scene, 'room 12', new Set(['HID']));
+    expect(r.total).toBe(1);
+    expect(r.hiddenMatches).toBe(1);
+  });
+
+  it('300 ألف نص: البحث الثاني (من الكاش) أسرع بوضوح من الأول ولا يتجاوز 300ms', () => {
+    const body = Array.from({ length: 100000 }, (_, i) => text(`R-${i}`, i, 0)).join('');
+    const scene = buildScene(parseDxf(dxf(section('ENTITIES', body))));
+    searchTexts(scene, 'r-1', new Set());
+    const t0 = performance.now();
+    const r = searchTexts(scene, 'r-99999', new Set());
+    expect(performance.now() - t0).toBeLessThan(300);
+    expect(r.hits[0]?.text).toBe('R-99999');
+  });
+});

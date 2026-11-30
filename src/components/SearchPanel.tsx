@@ -1,4 +1,4 @@
-import { useMemo, useState, type ChangeEvent } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { searchTexts, type TextHit } from '../core/scene/search';
 import type { Scene } from '../core/scene/scene';
 import { formatCount } from '../i18n/format';
@@ -15,7 +15,9 @@ interface Props {
 export function SearchPanel({ scene, hidden, t, onPick }: Props) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState<number | null>(null);
-  const result = useMemo(() => (scene ? searchTexts(scene, query, hidden) : null), [scene, query, hidden]);
+  const deferred = useDeferredValue(query); // لا تُجمَّد الكتابة أثناء البحث في ملف ضخم
+  const result = useMemo(() => (scene ? searchTexts(scene, deferred, hidden) : null), [scene, deferred, hidden]);
+  useEffect(() => setActive(null), [result]);
 
   return (
     <div className="search-panel">
@@ -32,6 +34,8 @@ export function SearchPanel({ scene, hidden, t, onPick }: Props) {
         }}
       />
       {query.trim() === '' && <p className="muted pad">{t.searchHint}</p>}
+      {scene?.stats.truncated && <p className="muted pad">{t.searchTruncated}</p>}
+      {result && result.hiddenMatches > 0 && <p className="muted pad">{t.searchHidden(formatCount(result.hiddenMatches))}</p>}
       {result && query.trim() !== '' && result.total === 0 && <p className="muted pad">{t.searchNone}</p>}
       {result && result.total > 0 && (
         <>
