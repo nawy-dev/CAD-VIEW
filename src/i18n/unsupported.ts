@@ -26,8 +26,20 @@ const KNOWN: Record<string, Entry> = {
     en: ['Cover masks (WIPEOUT)', 'They hide what is beneath in the original; you may see lines that were covered.'],
   },
   IMAGE: {
-    ar: ['صور مرجعية (IMAGE)', 'الصور الخارجية المرتبطة بالرسم غير معروضة.'],
-    en: ['Reference images (IMAGE)', 'Externally linked images are not shown.'],
+    ar: ['صور مرتبطة (IMAGE)', 'محتوى الصورة غير معروض. يظهر إطار بمكانها مع اسم ملفها لتعرف ما الناقص.'],
+    en: ['Linked images (IMAGE)', 'The image itself is not shown. A frame marks its place with the file name.'],
+  },
+  PDFUNDERLAY: {
+    ar: ['ملفات PDF مرتبطة', 'محتوى الملف غير معروض. يظهر إطار بمكانها (إن وُجد قص) مع اسم الملف.'],
+    en: ['Linked PDF files', 'The file content is not shown. A frame marks its place (if clipped) with the file name.'],
+  },
+  DWFUNDERLAY: {
+    ar: ['ملفات DWF مرتبطة', 'محتوى الملف غير معروض. يظهر إطار بمكانها (إن وُجد قص) مع اسم الملف.'],
+    en: ['Linked DWF files', 'The file content is not shown. A frame marks its place (if clipped) with the file name.'],
+  },
+  DGNUNDERLAY: {
+    ar: ['ملفات DGN مرتبطة', 'محتوى الملف غير معروض. يظهر إطار بمكانها (إن وُجد قص) مع اسم الملف.'],
+    en: ['Linked DGN files', 'The file content is not shown. A frame marks its place (if clipped) with the file name.'],
   },
   OLE2FRAME: {
     ar: ['كائنات مضمَّنة (OLE)', 'جداول أو صور مضمَّنة من برامج أخرى غير معروضة.'],

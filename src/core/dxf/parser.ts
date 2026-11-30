@@ -730,7 +730,132 @@ function parseLeaderBase(): PolylineEntity {
   return { type: 'POLYLINE', layer: '0', aci: BYLAYER, vertices: [], closed: false, extrusion: newExtrusion() };
 }
 
-function parseEntities(t: Tokens, records: Rec[], unsupported: Record<string, number>): DxfEntity[] {
+interface PendingRef {
+  label: Extract<DxfEntity, { type: 'TEXT' }>;
+  kind: string;
+  handle: string;
+}
+
+const UNDERLAYS = new Set(['PDFUNDERLAY', 'DWFUNDERLAY', 'DGNUNDERLAY']);
+const REF_DEFS = new Set(['IMAGEDEF', 'PDFDEFINITION', 'DWFDEFINITION', 'DGNDEFINITION']);
+
+/**
+ * IMAGE وUNDERLAY (PDF/DWF/DGN) مراجع لملفات خارجية لا نعرض محتواها. نرسم إطارًا في موضعها
+ * مع تسمية باسم الملف المرتبط (يُحلّ لاحقًا من قسم OBJECTS)، ليعرف المستخدم أن هنا معلومة ناقصة وأين.
+ * الإطار: IMAGE من متجهي البكسل وحجم الصورة؛ UNDERLAY من حدود القص (11/21) إن وُجدت.
+ */
+function parseExternalRef(t: Tokens, r: Rec, refs: PendingRef[] | undefined): DxfEntity[] {
+  const underlay = UNDERLAYS.has(r.type);
+  const kind = r.type === 'IMAGE' ? 'IMAGE' : r.type.replace('UNDERLAY', '');
+  const frame: PolylineEntity = parseLeaderBase();
+  const ins = { x: 0, y: 0 };
+  const u = { x: 1, y: 0 };
+  const v = { x: 0, y: 1 };
+  const px = { w: 0, h: 0 };
+  const scale = { x: 1, y: 1 };
+  let rot = 0;
+  let handle = '';
+  const clip: Array<{ x: number; y: number }> = [];
+  forEachPair(t, r, (code, val) => {
+    switch (code) {
+      case 10: ins.x = num(val); break;
+      case 20: ins.y = num(val); break;
+      case 11: if (underlay) clip.push({ x: num(val), y: 0 }); else u.x = num(val); break;
+      case 21: if (underlay) { const c = clip[clip.length - 1]; if (c) c.y = num(val); } else u.y = num(val); break;
+      case 12: v.x = num(val); break;
+      case 22: v.y = num(val); break;
+      case 13: px.w = num(val); break;
+      case 23: px.h = num(val); break;
+      case 41: scale.x = num(val) || 1; break;
+      case 42: scale.y = num(val) || 1; break;
+      case 50: rot = num(val); break;
+      case 340: handle = val.trim().toUpperCase(); break;
+      default: readCommon(code, val, frame);
+    }
+  });
+
+  const corners: Array<{ x: number; y: number }> = [];
+  if (!underlay) {
+    if (px.w > 0 && px.h > 0) {
+      for (const [a, b] of [[0, 0], [px.w, 0], [px.w, px.h], [0, px.h]] as const) {
+        corners.push({ x: ins.x + u.x * a + v.x * b, y: ins.y + u.y * a + v.y * b });
+      }
+    }
+  } else if (clip.length >= 2) {
+    const pts =
+      clip.length === 2
+        ? [
+            { x: clip[0]!.x, y: clip[0]!.y },
+            { x: clip[1]!.x, y: clip[0]!.y },
+            { x: clip[1]!.x, y: clip[1]!.y },
+            { x: clip[0]!.x, y: clip[1]!.y },
+          ]
+        : clip;
+    const rad = (rot * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    for (const c of pts) {
+      const x = c.x * scale.x;
+      const y = c.y * scale.y;
+      corners.push({ x: ins.x + x * cos - y * sin, y: ins.y + x * sin + y * cos });
+    }
+  }
+
+  const out: DxfEntity[] = [];
+  let anchor = ins;
+  let height = 1;
+  if (corners.length >= 3) {
+    out.push({ ...frame, closed: true, vertices: corners.map((c) => ({ x: c.x, y: c.y, bulge: 0 })) });
+    anchor = corners[corners.length - 1] as { x: number; y: number }; // أعلى اليسار تقريبًا
+    const xs = corners.map((c) => c.x);
+    const ys = corners.map((c) => c.y);
+    const short = Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    if (short > 0) height = short / 25;
+  }
+  const label: Extract<DxfEntity, { type: 'TEXT' }> = {
+    type: 'TEXT',
+    layer: frame.layer,
+    aci: frame.aci,
+    position: { x: anchor.x, y: anchor.y },
+    alignPoint: { x: anchor.x, y: anchor.y },
+    height,
+    text: kind,
+    rotation: 0,
+    widthFactor: 1,
+    hAlign: 0,
+    vAlign: 3,
+    extrusion: newExtrusion(),
+  };
+  if (frame.trueColor !== undefined) label.trueColor = frame.trueColor;
+  if (frame.paperSpace) label.paperSpace = true;
+  if (frame.invisible) label.invisible = true;
+  out.push(label);
+  refs?.push({ label, kind, handle });
+  return out;
+}
+
+/** OBJECTS: يطابق مقبض كل تعريف صورة/Underlay بمسار ملفه (الكود 1). */
+function parseRefDefinitions(t: Tokens, records: Rec[]): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const r of records) {
+    if (!REF_DEFS.has(r.type)) continue;
+    let handle = '';
+    let path = '';
+    forEachPair(t, r, (code, val) => {
+      if (code === 5) handle = val.trim().toUpperCase();
+      else if (code === 1 && path === '') path = val.trim();
+    });
+    if (handle && path) map.set(handle, path);
+  }
+  return map;
+}
+
+function parseEntities(
+  t: Tokens,
+  records: Rec[],
+  unsupported: Record<string, number>,
+  refs?: PendingRef[],
+): DxfEntity[] {
   const out: DxfEntity[] = [];
   for (let i = 0; i < records.length; i++) {
     const r = records[i] as Rec;
@@ -808,6 +933,13 @@ function parseEntities(t: Tokens, records: Rec[], unsupported: Record<string, nu
       case 'VERTEX':
       case 'ATTRIB':
       case 'ATTDEF':
+        break;
+      case 'IMAGE':
+      case 'PDFUNDERLAY':
+      case 'DWFUNDERLAY':
+      case 'DGNUNDERLAY':
+        out.push(...parseExternalRef(t, r, refs));
+        unsupported[r.type] = (unsupported[r.type] ?? 0) + 1; // محتواها غير معروض: يبقى في التنبيه
         break;
       default:
         unsupported[r.type] = (unsupported[r.type] ?? 0) + 1;
@@ -895,6 +1027,8 @@ export function parseDxf(text: string): DxfDocument {
   }
 
   const doc: DxfDocument = { layers: [], blocks: new Map(), entities: [], unsupported: {} };
+  const refs: PendingRef[] = [];
+  let refDefs = new Map<string, string>();
   for (const s of sections) {
     if (s.name === 'HEADER') {
       const header = parseHeader(t, s);
@@ -905,12 +1039,19 @@ export function parseDxf(text: string): DxfDocument {
     } else if (s.name === 'BLOCKS') {
       doc.blocks = parseBlocks(t, s, doc.unsupported);
     } else if (s.name === 'ENTITIES') {
-      const all = parseEntities(t, splitRecords(t, s.start, s.end), doc.unsupported);
+      const all = parseEntities(t, splitRecords(t, s.start, s.end), doc.unsupported, refs);
       // عناصر ورقة الرسم (Layout) بإحداثيات الورقة لا الموديل: لا تُعرض مع الموديل، لكن تُحصى كي لا تضيع بصمت
       const paper = all.filter((e) => e.paperSpace).length;
       if (paper > 0) doc.unsupported['PAPERSPACE'] = paper;
       doc.entities = all.filter((e) => !e.paperSpace);
+    } else if (s.name === 'OBJECTS') {
+      refDefs = parseRefDefinitions(t, splitRecords(t, s.start, s.end));
     }
+  }
+  for (const ref of refs) {
+    const path = refDefs.get(ref.handle);
+    const file = path ? (path.split(/[\\/]/).pop() ?? path) : '';
+    ref.label.text = file ? `${ref.kind}: ${file}` : `${ref.kind} (?)`;
   }
   return doc;
 }
