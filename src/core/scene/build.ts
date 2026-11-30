@@ -27,6 +27,7 @@ import {
   uniformScaleOf,
   type Matrix,
 } from '../geometry/matrix';
+import { patternSegments } from '../geometry/hatch';
 import { ocsMatrix } from '../geometry/ocs';
 import { splinePoints } from '../geometry/spline';
 import { trueColorCode } from '../render/aci';
@@ -159,7 +160,14 @@ class SceneBuilder {
     return false;
   }
 
-  private addPath(layer: LayerInfo, color: number, pts: number[], closed: boolean, fill: boolean): void {
+  private addPath(
+    layer: LayerInfo,
+    color: number,
+    pts: number[],
+    closed: boolean,
+    fill: boolean,
+    disjoint = false,
+  ): void {
     if (pts.length < 4 || this.tooMany()) return;
     let minX = Infinity;
     let minY = Infinity;
@@ -175,6 +183,7 @@ class SceneBuilder {
       if (y > maxY) maxY = y;
     }
     const prim: PathPrim = { pts: Float64Array.from(pts), closed, minX, minY, maxX, maxY };
+    if (disjoint) prim.disjoint = true;
     const b = this.batch(layer, color);
     (fill ? b.fills : b.paths).push(prim);
     if (!this.startsHidden(layer)) {
@@ -182,7 +191,8 @@ class SceneBuilder {
       extendBounds(this.bounds, maxX, maxY);
     }
     layer.count++;
-    this.primitives++;
+    // مقاطع التهشير الكثيرة تُحتسب بوزنها كي يعمل حد العناصر
+    this.primitives += disjoint ? 1 + Math.floor(pts.length / 256) : 1;
   }
 
   /** تعبئة HATCH صلبة بعدة حلقات (الثقوب تظهر بقاعدة even-odd عند الرسم). */
@@ -318,7 +328,13 @@ class SceneBuilder {
         });
         if (e.solid) this.addHatch(layer, color, loops);
         else {
-          this.bump('HATCH(pattern)');
+          // خطوط النمط تُحسب في إحداثيات الكيان ثم تُحوَّل مع باقي الهندسة؛ الحدود ترسم دائمًا
+          const seg = e.pattern ? patternSegments(e.loops, e.pattern) : null;
+          if (seg) {
+            const flat = Array.from(seg);
+            transformFlat(hm, flat);
+            this.addPath(layer, color, flat, false, false, true);
+          } else this.bump('HATCH(pattern)'); // لا بيانات نمط أو نمط أكثف من الحد: حدود فقط
           for (const loop of loops) this.addPath(layer, color, loop, true, false);
         }
         break;

@@ -70,7 +70,7 @@ const KNOWN: Record<string, Entry> = {
     en: ['Layout (paper space) items', 'The title block, data table and print notes usually live here. The viewer shows model space only.'],
   },
   'HATCH(pattern)': {
-    ar: ['تهشير بنمط', 'تظهر حدوده فقط دون النمط الداخلي.'],
+    ar: ['تهشير بنمط', 'الحدود مرسومة؛ النمط الداخلي لم يُرسم (بياناته غير متاحة أو شديد الكثافة).'],
     en: ['Pattern hatches', 'Only the boundary is drawn, not the inner pattern.'],
   },
   'MULTILEADER(text)': {

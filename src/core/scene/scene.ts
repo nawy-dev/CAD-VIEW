@@ -4,6 +4,8 @@ import type { Bounds } from '../geometry/bounds';
 export interface PathPrim {
   pts: Float64Array;
   closed: boolean;
+  /** مقاطع منفصلة: كل زوج نقطتين (x1,y1,x2,y2) خط مستقل (خطوط تهشير النمط). */
+  disjoint?: boolean;
   minX: number;
   minY: number;
   maxX: number;

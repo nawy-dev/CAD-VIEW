@@ -105,3 +105,85 @@ export function filterIslandStyle(loops: number[][], style: number): number[][] 
     return depth <= maxDepth;
   });
 }
+
+/** سطر من تعريف نمط HATCH (قيم نهائية مكبّرة ومدوّرة كما تُخزَّن في الملف). */
+export interface PatternLine {
+  /** الزاوية بالدرجات (53). */
+  angle: number;
+  /** نقطة على أول خط (43/44). */
+  bx: number;
+  by: number;
+  /** إزاحة الخط التالي في إطار الخط نفسه: على طوله ox وعموديًا oy (45/46). */
+  ox: number;
+  oy: number;
+}
+
+const MAX_SEGMENTS = 20000;
+
+/**
+ * يولّد خطوط تهشير النمط داخل الحلقات (قاعدة even-odd: الثقوب تُحترم).
+ * يرجع نقاط نهايات مقاطع منفصلة [x1,y1,x2,y2,...] أو null إن كان النمط أكثف من الحد (maxScanlines)
+ * أو بلا مسافة صالحة، فيُترك للمستدعي أن يكتفي بالحدود وينبّه المستخدم.
+ * الشرطات والنقاط داخل النمط تُرسم خطًا متصلًا (تقريب).
+ */
+export function patternSegments(loops: number[][], lines: PatternLine[], maxScanlines = 250): Float64Array | null {
+  if (lines.length === 0 || loops.length === 0) return null;
+  const out: number[] = [];
+  let scanlines = 0;
+
+  for (const line of lines) {
+    const a = line.angle * DEG;
+    const dx = Math.cos(a);
+    const dy = Math.sin(a);
+    const nx = -dy;
+    const ny = dx;
+    const step = Math.abs(line.oy);
+    if (!(step > 1e-12) || !Number.isFinite(step)) return null;
+    const c0 = line.bx * nx + line.by * ny;
+
+    let cmin = Infinity;
+    let cmax = -Infinity;
+    for (const l of loops) {
+      for (let i = 0; i + 1 < l.length; i += 2) {
+        const c = (l[i] as number) * nx + (l[i + 1] as number) * ny;
+        if (c < cmin) cmin = c;
+        if (c > cmax) cmax = c;
+      }
+    }
+    if (!(cmax > cmin)) continue;
+    const kFirst = Math.ceil((cmin - c0) / step);
+    const kLast = Math.floor((cmax - c0) / step);
+    scanlines += Math.max(0, kLast - kFirst + 1);
+    if (scanlines > maxScanlines) return null;
+
+    for (let k = kFirst; k <= kLast; k++) {
+      const c = c0 + k * step;
+      const us: number[] = [];
+      for (const l of loops) {
+        const n = l.length;
+        for (let i = 0; i + 1 < n; i += 2) {
+          const j = i + 2 < n ? i + 2 : 0;
+          const px = l[i] as number;
+          const py = l[i + 1] as number;
+          const qx = l[j] as number;
+          const qy = l[j + 1] as number;
+          const sp = px * nx + py * ny - c;
+          const sq = qx * nx + qy * ny - c;
+          if ((sp <= 0 && sq > 0) || (sq <= 0 && sp > 0)) {
+            const t = sp / (sp - sq);
+            us.push((px + (qx - px) * t) * dx + (py + (qy - py) * t) * dy);
+          }
+        }
+      }
+      us.sort((x, y) => x - y);
+      for (let i = 0; i + 1 < us.length; i += 2) {
+        const u1 = us[i] as number;
+        const u2 = us[i + 1] as number;
+        if (u2 - u1 < 1e-12) continue;
+        out.push(dx * u1 + nx * c, dy * u1 + ny * c, dx * u2 + nx * c, dy * u2 + ny * c);
+        if (out.length > MAX_SEGMENTS * 4) return null;
+      }
+    }
+  }
+  return out.length > 0 ? Float64Array.from(out) : null;
+}

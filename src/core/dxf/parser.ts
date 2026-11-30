@@ -517,8 +517,24 @@ function parseHatch(t: Tokens, r: Rec): DxfEntity {
     edges = null;
   };
 
+  // بعد 75 تأتي بيانات النمط: كل سطر يبدأ بـ 53 ثم 43/44 (نقطة) و45/46 (إزاحة)، وما بعدها (79/49 شرطات، 98/10/20 بذور) نتجاهله
+  type PatLine = { angle: number; bx: number; by: number; ox: number; oy: number };
+  let pat = null as PatLine | null;
+  const pattern: PatLine[] = [];
   forEachPair(t, r, (code, v) => {
-    if (done) return;
+    if (done) {
+      if (code === 53) {
+        pat = { angle: num(v), bx: 0, by: 0, ox: 0, oy: 0 };
+        pattern.push(pat);
+      } else if (pat) {
+        if (code === 43) pat.bx = num(v);
+        else if (code === 44) pat.by = num(v);
+        else if (code === 45) pat.ox = num(v);
+        else if (code === 46) pat.oy = num(v);
+        else if (code === 98 || code === 47) pat = null; // بدأت البذور: انتهى التعريف
+      }
+      return;
+    }
     if (code === 75) {
       closeLoop();
       e.loops = filterIslandStyle(e.loops, int(v));
@@ -589,6 +605,7 @@ function parseHatch(t: Tokens, r: Rec): DxfEntity {
     else if (!started) readCommon(code, v, e);
   });
   closeLoop();
+  if (!e.solid && pattern.length > 0) e.pattern = pattern;
   return e;
 }
 

@@ -37,6 +37,14 @@ function overlaps(rect: Bounds, minX: number, minY: number, maxX: number, maxY: 
   return minX <= rect.maxX && maxX >= rect.minX && minY <= rect.maxY && maxY >= rect.minY;
 }
 
+/** مقاطع منفصلة (x1,y1,x2,y2 متتالية): كل مقطع moveTo/lineTo مستقل، دون ضم نهاية مقطع لبداية التالي. */
+function traceSegments(ctx: CanvasRenderingContext2D, pts: Float64Array, scale: number, tx: number, ty: number): void {
+  for (let i = 0; i + 3 < pts.length; i += 4) {
+    ctx.moveTo((pts[i] as number) * scale + tx, ty - (pts[i + 1] as number) * scale);
+    ctx.lineTo((pts[i + 2] as number) * scale + tx, ty - (pts[i + 3] as number) * scale);
+  }
+}
+
 /**
  * يرسم مسارًا مع إسقاط الرؤوس الأقرب من minStep بكسل إلى آخر رأس مرسوم (آخر رأس يُرسم دائمًا).
  * في المنظر الكامل يحوي المسار الواحد عشرات الرؤوس داخل بكسل واحد، فلا فائدة من إرسالها للـ Canvas.
@@ -142,7 +150,8 @@ export function drawScene(
       for (const p of batch.paths) {
         if (!overlaps(rect, p.minX, p.minY, p.maxX, p.maxY)) continue;
         if (p.maxX - p.minX < minWorldSize && p.maxY - p.minY < minWorldSize) continue;
-        tracePath(ctx, p.pts, p.closed, scale, tx, ty, step);
+        if (p.disjoint) traceSegments(ctx, p.pts, scale, tx, ty);
+        else tracePath(ctx, p.pts, p.closed, scale, tx, ty, step);
       }
       for (const p of batch.fills) {
         if (!overlaps(rect, p.minX, p.minY, p.maxX, p.maxY)) continue;

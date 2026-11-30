@@ -120,6 +120,8 @@ export interface HatchEntity extends EntityBase {
   type: 'HATCH';
   solid: boolean;
   loops: number[][];
+  /** سطور تعريف النمط للتهشير غير الصلب، إن قُرئت. */
+  pattern?: Array<{ angle: number; bx: number; by: number; ox: number; oy: number }>;
   extrusion: Vec3;
 }
 
