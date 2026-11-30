@@ -42,3 +42,17 @@ describe('تقرير التشخيص', () => {
     expect(r.split('\n').find((l) => l.startsWith('result'))!.length).toBeLessThan(260);
   });
 });
+
+describe('تقرير: أبعاد الرسم وارتفاع النصوص', () => {
+  it('يعرض الأبعاد ونسبة النص للرسم ويحسب الإحصاءات', async () => {
+    const { textHeightStats } = await import('../src/core/diagnostics');
+    expect(textHeightStats([0, 2, 4, 100, NaN])).toEqual({ min: 2, median: 4, max: 100 });
+    expect(textHeightStats([])).toBeNull();
+    const r = buildReport({
+      name: 'x.dxf', bytes: 1, timings: { read: 1, total: 5 }, device: {},
+      extent: { w: 100000, h: 50000 }, textHeights: { min: 50, median: 100, max: 500 },
+    });
+    expect(r).toContain('extent: 1e+5 x 5e+4'.replace('1e+5','100000').replace('5e+4','50000'));
+    expect(r).toContain('median text / extent: 0.001');
+  });
+});

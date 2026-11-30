@@ -21,7 +21,7 @@ import type { Theme } from './core/render/aci';
 import type { RecentEntry } from './core/storage/recent';
 import { formatBytes, formatCount } from './i18n/format';
 import { describeUnsupported } from './i18n/unsupported';
-import { buildReport, type OpenTimings } from './core/diagnostics';
+import { buildReport, textHeightStats, type OpenTimings } from './core/diagnostics';
 import { isLang, strings, type Lang } from './i18n/strings';
 import { dwgEnabled } from './loader/dwg/registry';
 import { openDrawingFile, toErrorInfo, type Drawing, type ErrorInfo, type OpenStage } from './loader/openDrawing';
@@ -152,13 +152,16 @@ export function App() {
             layers: next.scene.layers.length,
             truncated: next.scene.stats.truncated,
             unsupported: next.scene.stats.unsupported,
+            extent: { w: next.scene.bounds.maxX - next.scene.bounds.minX, h: next.scene.bounds.maxY - next.scene.bounds.minY },
+            textHeights: textHeightStats(next.scene.texts.map((x) => x.height)),
             device,
           }),
         );
         nameOverride.current = null;
         setDrawing(next);
         setHidden(new Set(next.scene.layers.filter((l) => l.hiddenByDefault).map((l) => l.name)));
-        setNotesDismissed(false);
+        // الملاحظات الجسيمة (رسم فارغ/مقتطع) تُفتح؛ قائمة العناصر الناقصة تبدأ شارةً مضغوطة كي لا تحجب اللوحة
+        setNotesDismissed(next.scene.stats.primitives > 0 && !next.scene.stats.truncated);
         setTool('pan');
         setPoints([]);
         setMarker(null);

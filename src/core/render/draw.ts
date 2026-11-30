@@ -18,6 +18,9 @@ export interface DrawOptions {
 
 /** أصغر ارتفاع نص (بكسل) يستحق الرسم. */
 const MIN_TEXT_PX = 4;
+/** أصغر من هذا لا يُرسم حتى كشريط (أقل من بكسل تقريبًا). */
+const MIN_GREEK_PX = 1.2;
+const MAX_TEXTS_INTERACTIVE = 800;
 /** حد أقصى للنصوص المرسومة في الإطار الواحد. */
 const MAX_TEXTS_PER_FRAME = 4000;
 /** المسارات الأصغر من هذا (بكسل) لا تُرى فنتخطاها. */
@@ -175,15 +178,17 @@ export function drawScene(
     }
   }
 
-  if (options.interactive || scene.texts.length === 0) return;
+  if (scene.texts.length === 0) return;
 
   ctx.direction = 'ltr';
   let drawn = 0;
   let currentColor = '';
+  // أثناء الحركة نرسم عددًا محدودًا من النصوص بدل إخفائها كلها (يختفي المحتوى ثم يعود فيربك القارئ)
+  const maxTexts = options.interactive ? MAX_TEXTS_INTERACTIVE : MAX_TEXTS_PER_FRAME;
   for (const t of scene.texts) {
     if (isHidden(hiddenLayers, t.layer, t.via)) continue;
     const px = t.height * scale;
-    if (px < MIN_TEXT_PX) continue;
+    if (px < MIN_GREEK_PX) continue;
     // استبعاد النصوص البعيدة عن المنطقة المرئية (بهامش بحجم النص)
     const margin = t.height * (t.lines.length + 2) * 4;
     if (!overlaps(rect, t.x - margin, t.y - margin, t.x + margin, t.y + margin)) continue;
@@ -193,8 +198,31 @@ export function drawScene(
       ctx.fillStyle = css;
       currentColor = css;
     }
-    ctx.font = `${px.toFixed(1)}px system-ui, "Segoe UI", Tahoma, sans-serif`;
-    drawText(ctx, t, view, px);
-    if (++drawn >= MAX_TEXTS_PER_FRAME) break;
+    if (px < MIN_TEXT_PX) {
+      drawGreeked(ctx, t, view, px);
+    } else {
+      ctx.font = `${px.toFixed(1)}px system-ui, "Segoe UI", Tahoma, sans-serif`;
+      drawText(ctx, t, view, px);
+    }
+    if (++drawn >= maxTexts) break;
   }
+}
+
+/**
+ * نص أصغر من أن يُقرأ: شريط رفيع بطوله التقريبي في موضعه (كما تفعل برامج CAD)،
+ * كي يعرف المستخدم أن هنا نصًا ويكبّر إليه بدل أن يظن أنه غير موجود.
+ */
+function drawGreeked(ctx: CanvasRenderingContext2D, t: TextPrim, view: View, px: number): void {
+  const longest = t.lines.reduce((n, l) => Math.max(n, l.length), 0);
+  const w = Math.max(2, longest * px * 0.55 * t.widthFactor);
+  const h = Math.max(1, px * 0.6);
+  const sx = t.x * view.scale + view.tx;
+  const sy = view.ty - t.y * view.scale;
+  const x0 = t.hAlign === 'center' ? -w / 2 : t.hAlign === 'right' ? -w : 0;
+  ctx.save();
+  ctx.globalAlpha = 0.7;
+  ctx.translate(sx, sy);
+  if (t.rotation !== 0) ctx.rotate(-t.rotation);
+  ctx.fillRect(x0, -h, w, h);
+  ctx.restore();
 }

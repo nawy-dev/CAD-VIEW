@@ -292,6 +292,10 @@ async function act(page, fn) {
   await act(page, () =>
     page.getByTestId('file-input').setInputFiles({ name: 'notice.dxf', mimeType: 'application/dxf', buffer: Buffer.from(dxfNotice) }),
   );
+  // القائمة الناقصة تبدأ شارةً مضغوطة كي لا تحجب اللوحة، وتُفتح بالضغط
+  await page.waitForSelector('[data-testid=notes-chip]');
+  check((await page.getByTestId('notes').count()) === 0, 'العناصر الناقصة تبدأ شارةً مضغوطة لا لافتة كبيرة');
+  await page.getByTestId('notes-chip').click();
   await page.waitForSelector('[data-testid=notes]');
   const missingText = (await page.getByTestId('missing-list').textContent()) ?? '';
   check(missingText.includes('ورقة الرسم'), 'عناصر ورقة الرسم تُذكر صراحةً', missingText.slice(0, 80));

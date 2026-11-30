@@ -23,6 +23,9 @@ export interface ReportInput {
   layers?: number;
   truncated?: boolean;
   unsupported?: Record<string, number>;
+  /** أبعاد حدود الرسم بوحدات الرسم. */
+  extent?: { w: number; h: number };
+  textHeights?: { min: number; median: number; max: number } | null;
   device: { cores?: number; memoryGb?: number; userAgent?: string };
 }
 
@@ -42,6 +45,14 @@ export function stageDurations(t: OpenTimings): Record<string, number> {
   return out;
 }
 
+export function textHeightStats(heights: number[]): { min: number; median: number; max: number } | null {
+  const h = heights.filter((x) => Number.isFinite(x) && x > 0).sort((a, b) => a - b);
+  if (h.length === 0) return null;
+  return { min: h[0] as number, median: h[Math.floor(h.length / 2)] as number, max: h[h.length - 1] as number };
+}
+
+const g4 = (n: number): string => (Number.isFinite(n) ? Number(n.toPrecision(4)).toString() : '?');
+
 export function buildReport(r: ReportInput): string {
   const d = stageDurations(r.timings);
   const lines = [
@@ -55,6 +66,14 @@ export function buildReport(r: ReportInput): string {
       `dxf: version ${r.version ?? '?'} | units ${r.units ?? 'unspecified'}`,
       `scene: ${r.primitives ?? 0} primitives | ${r.texts ?? 0} texts | ${r.layers ?? 0} layers${r.truncated ? ' | TRUNCATED' : ''}`,
     );
+    if (r.extent) lines.push(`extent: ${g4(r.extent.w)} x ${g4(r.extent.h)}`);
+    if (r.textHeights) {
+      lines.push(`text height: min ${g4(r.textHeights.min)} | median ${g4(r.textHeights.median)} | max ${g4(r.textHeights.max)}`);
+      if (r.extent && r.extent.w > 0) {
+        const ratio = r.textHeights.median / Math.max(r.extent.w, r.extent.h);
+        lines.push(`median text / extent: ${g4(ratio)} (below ~0.002 text is tiny when fully zoomed out)`);
+      }
+    }
     const u = Object.entries(r.unsupported ?? {})
       .map(([k, v]) => `${k}×${v}`)
       .join(', ');

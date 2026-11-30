@@ -154,10 +154,30 @@ describe('drawScene: النصوص', () => {
     expect(ctx.texts).toHaveLength(0);
   });
 
-  it('يتخطى النص أثناء التفاعل (السحب والقرص)', () => {
+  it('يرسم النص أثناء التفاعل لكن بحد أقصى منخفض كي لا يختفي المحتوى ثم يعود', () => {
     const ctx = new FakeContext();
     drawScene(asContext(ctx), textScene(), view, options({ interactive: true }));
+    expect(ctx.texts).toHaveLength(1);
+
+    const many = scene(
+      ...Array.from({ length: 1500 }, (_, i) => rec('TEXT', [8, 'A'], [10, i % 40], [20, Math.floor(i / 40)], [40, 1], [1, `T${i}`])),
+    );
+    const busy = new FakeContext();
+    drawScene(asContext(busy), many, { scale: 40, tx: 0, ty: 900 }, options({ interactive: true }));
+    expect(busy.texts.length).toBeLessThanOrEqual(800);
+    expect(busy.texts.length).toBeGreaterThan(0);
+  });
+
+  it('نص أصغر من 4 بكسل يظهر شريطًا (greeking) لا يختفي، وأصغر من ~1 بكسل لا يُرسم', () => {
+    const tiny = scene(rec('TEXT', [8, 'A'], [10, 5], [20, 5], [40, 1], [1, 'صغير جدًا']));
+    const ctx = new FakeContext();
+    drawScene(asContext(ctx), tiny, { scale: 2.5, tx: 0, ty: 100 }, options());
     expect(ctx.texts).toHaveLength(0);
+    expect(ctx.rects.length).toBe(2); // الخلفية + شريط النص
+
+    const invisible = new FakeContext();
+    drawScene(asContext(invisible), tiny, { scale: 0.5, tx: 0, ty: 100 }, options());
+    expect(invisible.rects).toHaveLength(1); // الخلفية فقط
   });
 
   it('يتخطى نص الطبقة المخفية', () => {
