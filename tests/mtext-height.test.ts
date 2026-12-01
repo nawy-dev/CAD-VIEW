@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mtextHeightScale } from '../src/core/dxf/text';
 import { parseDxf } from '../src/core/dxf/parser';
 import { buildScene } from '../src/core/scene/build';
-import { dxf, g, section } from './helpers';
+import { dxf, g, rec, section } from './helpers';
 
 describe('ارتفاع MTEXT من \\H', () => {
   it('بلا \\H معامل 1', () => {
@@ -30,5 +30,29 @@ describe('ارتفاع MTEXT من \\H', () => {
 describe('mtextHeightScale: قيم متطرفة', () => {
   it('معامل ضخم يُهمل', () => {
     expect(mtextHeightScale('{\\H1e300x;abc}', 1)).toBe(1);
+  });
+});
+
+import { textScaleOf } from '../src/core/geometry/matrix';
+
+describe('textScaleOf: مقياس غير متساوٍ', () => {
+  it('الارتفاع يتبع المحور الرأسي وعامل العرض يعوّض', () => {
+    const r = textScaleOf([2, 0, 0, 10, 0, 0]);
+    expect(r.height).toBe(10);
+    expect(r.widthFactor).toBeCloseTo(0.2);
+  });
+  it('مقياس متساوٍ ودوران لا يغيّران شيئًا', () => {
+    const c = Math.cos(1), s = Math.sin(1);
+    const r = textScaleOf([3 * c, 3 * s, -3 * s, 3 * c, 5, 5]);
+    expect(r.height).toBeCloseTo(3);
+    expect(r.widthFactor).toBeCloseTo(1);
+  });
+  it('INSERT بمقياس (1، 5): نص بارتفاع 2 يصبح 10 وعرضه مُعوَّض', () => {
+    const blk = section('BLOCKS', rec('BLOCK', [2, 'B'], [10, 0], [20, 0]) +
+      rec('TEXT', [8, '0'], [10, 0], [20, 0], [40, 2], [1, 'abc']) + rec('ENDBLK'));
+    const ents = section('ENTITIES', rec('INSERT', [8, '0'], [2, 'B'], [10, 0], [20, 0], [41, 1], [42, 5]));
+    const sc = buildScene(parseDxf(dxf(blk, ents)));
+    expect(sc.texts[0]?.height).toBeCloseTo(10);
+    expect(sc.texts[0]?.widthFactor).toBeCloseTo(0.2);
   });
 });

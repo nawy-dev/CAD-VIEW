@@ -60,3 +60,14 @@ export function uniformScaleOf(m: Matrix): number {
 export function rotationOf(m: Matrix): number {
   return Math.atan2(m[1], m[0]);
 }
+
+/**
+ * مقياس النص داخل مصفوفة قد تكون غير متساوية (بلوك بمقياس x≠y): الارتفاع يتبع المحور الرأسي،
+ * وعامل العرض يعوّض الفرق بين المحورين كما يفعل AutoCAD.
+ */
+export function textScaleOf(m: Matrix): { height: number; widthFactor: number } {
+  const sy = Math.hypot(m[2], m[3]);
+  const sx = Math.hypot(m[0], m[1]);
+  if (!(sy > 0) || !(sx > 0)) return { height: uniformScaleOf(m), widthFactor: 1 };
+  return { height: sy, widthFactor: sx / sy };
+}

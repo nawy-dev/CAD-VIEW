@@ -25,6 +25,8 @@ export interface ReportInput {
   unsupported?: Record<string, number>;
   /** أبعاد حدود الرسم بوحدات الرسم. */
   extent?: { w: number; h: number };
+  /** أكبر النصوص ارتفاعًا (لتشخيص النصوص الشاذة). */
+  bigTexts?: Array<{ h: number; layer: string; text: string }>;
   parseInfo?: { tokens: number; tokenizeMs: number; sections: Record<string, number>; blocks: number };
   textHeights?: { min: number; median: number; max: number } | null;
   device: { cores?: number; memoryGb?: number; userAgent?: string };
@@ -67,6 +69,12 @@ export function buildReport(r: ReportInput): string {
       `dxf: version ${r.version ?? '?'} | units ${r.units ?? 'unspecified'}`,
       `scene: ${r.primitives ?? 0} primitives | ${r.texts ?? 0} texts | ${r.layers ?? 0} layers${r.truncated ? ' | TRUNCATED' : ''}`,
     );
+    if (r.bigTexts?.length) {
+      lines.push(
+        'largest texts: ' +
+          r.bigTexts.map((t) => `${g4(t.h)} [${t.layer.slice(0, 30)}] "${t.text.replace(/\s+/g, ' ').slice(0, 24)}"`).join(' ; '),
+      );
+    }
     if (r.parseInfo) {
       const sec = Object.entries(r.parseInfo.sections)
         .map(([k, v]) => `${k} ${v}`)

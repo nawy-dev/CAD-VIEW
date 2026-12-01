@@ -155,6 +155,10 @@ export function App() {
             extent: { w: next.scene.bounds.maxX - next.scene.bounds.minX, h: next.scene.bounds.maxY - next.scene.bounds.minY },
             ...(next.parseInfo ? { parseInfo: next.parseInfo } : {}),
             textHeights: textHeightStats(next.scene.texts.map((x) => x.height)),
+            bigTexts: [...next.scene.texts]
+              .sort((a, b) => b.height - a.height)
+              .slice(0, 5)
+              .map((t) => ({ h: t.height, layer: t.layer, text: t.lines.join(' ') })),
             device,
           }),
         );

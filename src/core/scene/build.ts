@@ -24,7 +24,7 @@ import {
   scaling,
   transformFlat,
   translation,
-  uniformScaleOf,
+  textScaleOf,
   type Matrix,
 } from '../geometry/matrix';
 import { patternSegments } from '../geometry/hatch';
@@ -372,12 +372,12 @@ class SceneBuilder {
       color,
       x,
       y,
-      height: e.height * uniformScaleOf(m),
+      height: e.height * textScaleOf(m).height,
       rotation: e.rotation * DEG + rotationOf(m),
       lines: [e.text],
       hAlign,
       vAlign,
-      widthFactor: e.widthFactor,
+      widthFactor: e.widthFactor * textScaleOf(m).widthFactor,
     });
   }
 
@@ -397,12 +397,12 @@ class SceneBuilder {
       color,
       x,
       y,
-      height: e.height * mtextHeightScale(e.text, e.height) * uniformScaleOf(m),
+      height: e.height * mtextHeightScale(e.text, e.height) * textScaleOf(m).height,
       rotation: e.rotation * DEG + rotationOf(m),
       lines,
       hAlign,
       vAlign,
-      widthFactor: 1,
+      widthFactor: textScaleOf(m).widthFactor,
     });
   }
 
