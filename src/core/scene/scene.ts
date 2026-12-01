@@ -50,6 +50,8 @@ export interface TextPrim {
   hAlign: HAlign;
   vAlign: VAlign;
   widthFactor: number;
+  /** نص محاذاة (aligned) أو ملاءمة (fit): يُمدَّد/يُضغط ليملأ هذا الطول (وحدات العالم). */
+  fit?: { length: number; mode: 'aligned' | 'fit' };
 }
 
 export interface LayerInfo {

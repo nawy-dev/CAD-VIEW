@@ -353,7 +353,8 @@ class SceneBuilder {
     const m = multiply(ctx.matrix, ocsMatrix(e.extrusion.x, e.extrusion.y, e.extrusion.z));
 
     // محاذاة 3 (aligned) و5 (fit) تبدأ من نقطة الإدراج؛ نقطة 11 فيهما هي النهاية فقط
-    const aligned = [1, 2, 4].includes(e.hAlign) || e.vAlign !== 0;
+    const isFit = e.hAlign === 3 || e.hAlign === 5;
+    const aligned = [1, 2, 4].includes(e.hAlign) || (e.vAlign !== 0 && !isFit);
     const anchor = aligned ? e.alignPoint : e.position;
     const [x, y] = applyToPoint(m, anchor.x, anchor.y);
 
@@ -367,17 +368,39 @@ class SceneBuilder {
     else if (e.vAlign === 2 || e.hAlign === 4) vAlign = 'middle';
     else if (e.vAlign === 3) vAlign = 'top';
 
+    const ts = textScaleOf(m);
+    let height = e.height * ts.height;
+    let rotationRad = e.rotation * DEG + rotationOf(m);
+    let fit: TextPrim['fit'];
+    if (isFit) {
+      // النقطتان (10 و11) تحددان الطول والاتجاه؛ aligned يعدّل الارتفاع ليلائم، وfit يضغط العرض فقط
+      const [x2, y2] = applyToPoint(m, e.alignPoint.x, e.alignPoint.y);
+      const length = Math.hypot(x2 - x, y2 - y);
+      if (length > 0 && Number.isFinite(length)) {
+        rotationRad = Math.atan2(y2 - y, x2 - x);
+        const mode = e.hAlign === 3 ? 'aligned' : 'fit';
+        fit = { length, mode };
+        if (mode === 'aligned') {
+          // تقدير للارتفاع الفعلي (يُستعمل للاستبعاد والإحصاءات؛ الرسم يقيس بدقة)
+          const natural = Math.max(1, e.text.length) * 0.55 * height * e.widthFactor * ts.widthFactor;
+          height = height * (length / natural);
+        }
+        hAlign = 'left';
+      }
+    }
+
     this.addText({
       layer: layer.name,
       color,
       x,
       y,
-      height: e.height * textScaleOf(m).height,
-      rotation: e.rotation * DEG + rotationOf(m),
+      height,
+      rotation: rotationRad,
       lines: [e.text],
       hAlign,
       vAlign,
-      widthFactor: e.widthFactor * textScaleOf(m).widthFactor,
+      widthFactor: e.widthFactor * ts.widthFactor,
+      ...(fit ? { fit } : {}),
     });
   }
 

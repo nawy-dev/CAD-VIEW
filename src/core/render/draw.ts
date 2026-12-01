@@ -92,7 +92,13 @@ function drawText(ctx: CanvasRenderingContext2D, t: TextPrim, view: View, px: nu
   ctx.save();
   ctx.translate(sx, sy);
   if (t.rotation !== 0) ctx.rotate(-t.rotation);
-  if (t.widthFactor !== 1) ctx.scale(t.widthFactor, 1);
+  const natural =
+    t.fit && typeof ctx.measureText === 'function' ? ctx.measureText(t.lines[0] as string).width : 0;
+  if (t.fit && natural > 0) {
+    const k = (t.fit.length * view.scale) / natural;
+    if (t.fit.mode === 'aligned') ctx.scale(k, k);
+    else ctx.scale(k, 1);
+  } else if (t.widthFactor !== 1) ctx.scale(t.widthFactor, 1);
   ctx.textAlign = t.hAlign;
   ctx.textBaseline = 'alphabetic';
   for (let i = 0; i < count; i++) {

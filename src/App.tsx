@@ -158,7 +158,7 @@ export function App() {
             bigTexts: [...next.scene.texts]
               .sort((a, b) => b.height - a.height)
               .slice(0, 5)
-              .map((t) => ({ h: t.height, layer: t.layer, text: t.lines.join(' ') })),
+              .map((t) => ({ h: t.height, layer: t.layer, text: `${t.fit ? `<${t.fit.mode} L=${Number(t.fit.length.toPrecision(3))}> ` : ''}${t.lines.join(' ')}` })),
             device,
           }),
         );
