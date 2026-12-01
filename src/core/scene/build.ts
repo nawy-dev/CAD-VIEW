@@ -446,7 +446,7 @@ class SceneBuilder {
       this.bump('MTEXT(zero height)');
       return;
     }
-    const baseHeight = !zeroHeight ? e.height : hasExtW ? 1 : (e.extH as number) / (lines.length * 1.4);
+    const baseHeight = !zeroHeight ? e.height : 1;
     const m = multiply(ctx.matrix, ocsMatrix(e.extrusion.x, e.extrusion.y, e.extrusion.z));
     const [x, y] = applyToPoint(m, e.position.x, e.position.y);
 
@@ -458,10 +458,14 @@ class SceneBuilder {
     const ts = textScaleOf(m);
     let height = baseHeight * (zeroHeight ? 1 : mtextHeightScale(e.text, baseHeight)) * ts.height;
     let fit: TextPrim['fit'];
-    // AutoCAD يحفظ عرض الحروف الفعلي (42). إن كان أصغر بكثير مما يتوقعه الارتفاع المخزَّن فالارتفاع غير ممثِّل
-    // لما يُعرض (يظهر نصًا ضخمًا متراكمًا)، فنُلائم النص لعرضه الفعلي. بلا 42: لا تغيير.
-    if (hasExtW) {
-      // عرض الحروف (42) هو عرض أطول سطر
+    // AutoCAD يحفظ أبعاد الحروف الفعلية: ارتفاع الكتلة (43) هو الأوثق (أما 42 فقد يكون عرض الخانة لا الحروف).
+    // إن كان الارتفاع المخزَّن صفرًا أو يكبر عن المستنتج من 43 بأكثر من الضعف فالمخزَّن غير ممثِّل لما يُعرض.
+    const effHeight = zeroHeight ? 0 : height / ts.height;
+    const hFromExtH = hasExtH ? (e.extH as number) / (1 + (lines.length - 1) * 1.4) : 0;
+    if (hasExtH && (zeroHeight || effHeight > 2 * hFromExtH)) {
+      height = hFromExtH * ts.height;
+    } else if (hasExtW) {
+      // بلا 43: عرض الحروف (42) لأطول سطر
       const natural = Math.max(1, longestLen) * 0.55 * baseHeight;
       const k = (e.extW as number) / natural;
       if (zeroHeight || k < 0.45) {

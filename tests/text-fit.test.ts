@@ -38,6 +38,11 @@ describe('XDATA توضيحي', () => {
 describe('MTEXT: عرض الحروف الفعلي (42)', () => {
   const mt = (h: number, ew?: number, body = 'F.G.L=6.727 M') =>
     rec('MTEXT', [8, '0'], [10, 0], [20, 0], [40, h], [1, body], ...(ew !== undefined ? ([[42, ew]] as [number, number][]) : []));
+  it('ارتفاع مخزَّن أكبر بكثير مما يوافق 43: يُستنتج منه ولا يُلائَم بالعرض', () => {
+    const t = buildScene(parseDxf(entitiesDoc(rec('MTEXT', [8, '0'], [10, 0], [20, 0], [40, 34.1], [1, 'F.G.L=6.727 M'], [42, 32], [43, 3])))).texts[0]!;
+    expect(t.fit).toBeUndefined();
+    expect(t.height).toBeCloseTo(3);
+  });
   it('ارتفاع مخزَّن أكبر بكثير مما يوافق العرض الفعلي: يُلائَم للعرض', () => {
     const t = buildScene(parseDxf(entitiesDoc(mt(34.1, 20)))).texts[0]!;
     expect(t.fit).toEqual({ length: 20, mode: 'aligned' });
@@ -64,7 +69,7 @@ describe('MTEXT: عرض الحروف الفعلي (42)', () => {
 describe('MTEXT بارتفاع صفر (خانات الجداول)', () => {
   const mt = (extra: Array<[number, number]>, body = 'Northing') =>
     rec('MTEXT', [8, '0'], [10, 5], [20, 5], [40, 0], [1, body], ...extra);
-  it('يُرسم من العرض الفعلي 42', () => {
+  it('يُرسم من العرض الفعلي 42 عند غياب 43', () => {
     const sc = buildScene(parseDxf(entitiesDoc(mt([[42, 8]]))));
     const t = sc.texts[0]!;
     expect(t.fit).toEqual({ length: 8, mode: 'aligned' });
@@ -72,9 +77,10 @@ describe('MTEXT بارتفاع صفر (خانات الجداول)', () => {
     expect(t.height).toBeLessThan(5);
     expect(sc.stats.textCensus?.zeroHeight).toBe(0);
   });
-  it('بلا 42 يُستعمل 43', () => {
-    const t = buildScene(parseDxf(entitiesDoc(mt([[43, 2.8]])))).texts[0]!;
-    expect(t.height).toBeCloseTo(2);
+  it('مع 43 يُستعمل ارتفاعه حتى لو وُجد 42 (قد يكون عرض الخانة)', () => {
+    const t = buildScene(parseDxf(entitiesDoc(mt([[42, 32], [43, 3]])))).texts[0]!;
+    expect(t.fit).toBeUndefined();
+    expect(t.height).toBeCloseTo(3);
   });
   it('بلا أبعاد: لا يُرسم ويُذكر صراحةً', () => {
     const sc = buildScene(parseDxf(entitiesDoc(mt([]))));
