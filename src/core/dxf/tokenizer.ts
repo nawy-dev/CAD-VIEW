@@ -35,6 +35,10 @@ export function tokenize(text: string): Tokens {
     else next = text.charCodeAt(i) === 13 && text.charCodeAt(i + 1) === 10 ? i + 2 : i + 1;
   };
 
+  // أقسام لا يحتاجها العارض وقد تكون ضخمة (بيانات ثنائية سداسية): نقفز إلى ENDSEC دون تخصيص سلاسل
+  const SKIPPED = new Set(['CLASSES', 'ACDSDATA', 'THUMBNAILIMAGE']);
+  const endSection = /(?<=[\r\n])[ \t]*0[ \t]*[\r\n]+[ \t]*ENDSEC/g;
+
   let pos = 0;
   let lineNo = 0; // رقم سطر رمز المجموعة الحالي (يبدأ من 0)
   while (pos <= n) {
@@ -69,6 +73,21 @@ export function tokenize(text: string): Tokens {
     codes[length] = code;
     values.push(value);
     length++;
+    if (code === 2 && length >= 2 && codes[length - 2] === 0 && SKIPPED.has(value.trim().toUpperCase())) {
+      const before = values[length - 2] as string;
+      if (before.trim().toUpperCase() === 'SECTION') {
+        endSection.lastIndex = pos;
+        const hit = endSection.exec(text);
+        if (hit) {
+          const skipped = text.slice(pos, hit.index);
+          // قسم بلا ENDSEC يليه SECTION جديد: لا نبتلع ما بعده
+          if (!/[\r\n][ \t]*0[ \t]*[\r\n]+[ \t]*SECTION/.test(skipped)) {
+            lineNo += (skipped.match(/\r\n|\r|\n/g) ?? []).length;
+            pos = hit.index;
+          }
+        }
+      }
+    }
     if (code === 0 && value.trim() === 'EOF') break;
   }
 

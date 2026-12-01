@@ -1031,7 +1031,9 @@ function parseBlocks(t: Tokens, s: Section, unsupported: Record<string, number>)
  * يرمي LoadError عند عدم صلاحية الملف.
  */
 export function parseDxf(text: string): DxfDocument {
+  const tokStart = performance.now();
   const t = tokenize(text);
+  const tokenizeMs = performance.now() - tokStart;
   if (t.length === 0) {
     throw text.trim() === ''
       ? new LoadError('EMPTY', 'الملف فارغ')
@@ -1044,6 +1046,12 @@ export function parseDxf(text: string): DxfDocument {
   }
 
   const doc: DxfDocument = { layers: [], blocks: new Map(), entities: [], unsupported: {} };
+  doc.parseInfo = {
+    tokens: t.length,
+    tokenizeMs,
+    sections: Object.fromEntries(sections.map((s) => [s.name, s.end - s.start])),
+    blocks: 0,
+  };
   const refs: PendingRef[] = [];
   let refDefs = new Map<string, string>();
   for (const s of sections) {
@@ -1055,6 +1063,7 @@ export function parseDxf(text: string): DxfDocument {
       doc.layers = parseLayers(t, s);
     } else if (s.name === 'BLOCKS') {
       doc.blocks = parseBlocks(t, s, doc.unsupported);
+      if (doc.parseInfo) doc.parseInfo.blocks = doc.blocks.size;
     } else if (s.name === 'ENTITIES') {
       const all = parseEntities(t, splitRecords(t, s.start, s.end), doc.unsupported, refs);
       // عناصر ورقة الرسم (Layout) بإحداثيات الورقة لا الموديل: لا تُعرض مع الموديل، لكن تُحصى كي لا تضيع بصمت

@@ -153,6 +153,7 @@ export function App() {
             truncated: next.scene.stats.truncated,
             unsupported: next.scene.stats.unsupported,
             extent: { w: next.scene.bounds.maxX - next.scene.bounds.minX, h: next.scene.bounds.maxY - next.scene.bounds.minY },
+            ...(next.parseInfo ? { parseInfo: next.parseInfo } : {}),
             textHeights: textHeightStats(next.scene.texts.map((x) => x.height)),
             device,
           }),

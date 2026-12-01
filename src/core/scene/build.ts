@@ -6,7 +6,7 @@ import type {
   MTextEntity,
   TextEntity,
 } from '../dxf/types';
-import { cleanMText } from '../dxf/text';
+import { cleanMText, mtextHeightScale } from '../dxf/text';
 import {
   DEG,
   arcPoints,
@@ -397,7 +397,7 @@ class SceneBuilder {
       color,
       x,
       y,
-      height: e.height * uniformScaleOf(m),
+      height: e.height * mtextHeightScale(e.text, e.height) * uniformScaleOf(m),
       rotation: e.rotation * DEG + rotationOf(m),
       lines,
       hAlign,

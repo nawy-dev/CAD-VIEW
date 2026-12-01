@@ -85,3 +85,38 @@ describe('tokenize: حالات حدّية للقراءة التدفقية', () =
     expect(t.values[4999]).toBe('4999');
   });
 });
+
+describe('tokenize: تخطي الأقسام غير اللازمة', () => {
+  it('يقفز عن CLASSES وTHUMBNAILIMAGE ولا يفقد ما بعدهما (CRLF وLF)', () => {
+    for (const nl of ['\n', '\r\n']) {
+      const body = [
+        '0', 'SECTION', '2', 'CLASSES', '0', 'CLASS', '1', 'X', '0', 'ENDSEC',
+        '0', 'SECTION', '2', 'THUMBNAILIMAGE', '90', '5', '310', 'ABCDEF', '0', 'ENDSEC',
+        '0', 'SECTION', '2', 'ENTITIES', '0', 'LINE', '8', 'A', '0', 'ENDSEC', '0', 'EOF', '',
+      ].join(nl);
+      const t = tokenize(body);
+      const vals = t.values.slice(0, t.length);
+      expect(vals).not.toContain('CLASS');
+      expect(vals).not.toContain('ABCDEF');
+      expect(vals).toContain('LINE');
+      expect(vals.filter((v) => v === 'ENDSEC').length).toBe(3);
+      expect(vals[vals.length - 1]).toBe('EOF');
+    }
+  });
+
+  it('قسم محذوف بلا ENDSEC لا يتلف الباقي', () => {
+    const t = tokenize(['0', 'SECTION', '2', 'CLASSES', '0', 'CLASS', '1', 'X', ''].join('\n'));
+    expect(t.length).toBeGreaterThan(0);
+  });
+});
+
+describe('tokenize: حالات حدية للتخطي', () => {
+  it('قسم CLASSES بلا ENDSEC لا يبتلع ENTITIES', () => {
+    const t = tokenize(['0','SECTION','2','CLASSES','0','CLASS','1','X','0','SECTION','2','ENTITIES','0','LINE','0','ENDSEC','0','EOF',''].join('\n'));
+    expect(t.values.slice(0, t.length)).toContain('LINE');
+  });
+  it('أرقام الأسطر في الأخطاء تبقى صحيحة بعد التخطي', () => {
+    const src = ['0','SECTION','2','CLASSES','0','CLASS','1','X','0','ENDSEC','0','SECTION','2','ENTITIES','x','LINE'].join('\n');
+    expect(() => tokenize(src)).toThrow(/السطر 15/);
+  });
+});
