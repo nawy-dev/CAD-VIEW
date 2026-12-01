@@ -234,6 +234,11 @@ class SceneBuilder {
 
   private addText(prim: TextPrim): void {
     if (!Number.isFinite(prim.x) || !Number.isFinite(prim.y) || this.tooMany()) return;
+    if (prim.src) {
+      let last = '';
+      for (const name of this.blockStack) last = name;
+      prim.src.blk = last;
+    }
     const textVia = this.via.filter((name) => name !== prim.layer);
     if (textVia.length > 0) prim.via = textVia;
     this.texts.push(prim);
@@ -401,6 +406,7 @@ class SceneBuilder {
       vAlign,
       widthFactor: e.widthFactor * ts.widthFactor,
       ...(fit ? { fit } : {}),
+      src: { k: 'T', h0: e.height, a: e.hAlign, blk: '' },
     });
   }
 
@@ -426,6 +432,7 @@ class SceneBuilder {
       hAlign,
       vAlign,
       widthFactor: textScaleOf(m).widthFactor,
+      src: { k: 'M', h0: e.height, a: e.attachment, blk: '' },
     });
   }
 

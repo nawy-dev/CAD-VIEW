@@ -72,7 +72,7 @@ export function buildReport(r: ReportInput): string {
     if (r.bigTexts?.length) {
       lines.push(
         'largest texts: ' +
-          r.bigTexts.map((t) => `${g4(t.h)} [${t.layer.slice(0, 30)}] "${t.text.replace(/\s+/g, ' ').slice(0, 24)}"`).join(' ; '),
+          r.bigTexts.map((t) => `${g4(t.h)} [${t.layer.slice(0, 30)}] "${t.text.replace(/\s+/g, ' ').slice(0, 70)}"`).join(' ; '),
       );
     }
     if (r.parseInfo) {

@@ -52,6 +52,8 @@ export interface TextPrim {
   widthFactor: number;
   /** نص محاذاة (aligned) أو ملاءمة (fit): يُمدَّد/يُضغط ليملأ هذا الطول (وحدات العالم). */
   fit?: { length: number; mode: 'aligned' | 'fit' };
+  /** أصل النص (للتشخيص): النوع، الارتفاع الأصلي، المحاذاة، واسم البلوك الحاوي. */
+  src?: { k: 'T' | 'M'; h0: number; a: number; blk: string };
 }
 
 export interface LayerInfo {
