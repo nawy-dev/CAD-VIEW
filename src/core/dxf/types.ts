@@ -106,6 +106,9 @@ export interface MTextEntity extends EntityBase {
   rotation: number;
   /** 1–9: صف علوي/أوسط/سفلي × عمود أيسر/أوسط/أيمن. */
   attachment: number;
+  /** 42/43: أبعاد الحروف الفعلية كما حسبها AutoCAD (عرض/ارتفاع) إن وُجدت. */
+  extW?: number;
+  extH?: number;
   extrusion: Vec3;
 }
 

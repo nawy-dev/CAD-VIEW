@@ -34,3 +34,27 @@ describe('XDATA توضيحي', () => {
     expect(sc.texts[0]!.src?.raw).toBe('x');
   });
 });
+
+describe('MTEXT: عرض الحروف الفعلي (42)', () => {
+  const mt = (h: number, ew?: number, body = 'F.G.L=6.727 M') =>
+    rec('MTEXT', [8, '0'], [10, 0], [20, 0], [40, h], [1, body], ...(ew !== undefined ? ([[42, ew]] as [number, number][]) : []));
+  it('ارتفاع مخزَّن أكبر بكثير مما يوافق العرض الفعلي: يُلائَم للعرض', () => {
+    const t = buildScene(parseDxf(entitiesDoc(mt(34.1, 20)))).texts[0]!;
+    expect(t.fit).toEqual({ length: 20, mode: 'aligned' });
+    expect(t.height).toBeLessThan(5);
+  });
+  it('ارتفاع متسق مع العرض: لا تغيير', () => {
+    const t = buildScene(parseDxf(entitiesDoc(mt(3, 20)))).texts[0]!;
+    expect(t.fit).toBeUndefined();
+    expect(t.height).toBe(3);
+  });
+  it('بلا 42: لا تغيير', () => {
+    const t = buildScene(parseDxf(entitiesDoc(mt(34.1)))).texts[0]!;
+    expect(t.fit).toBeUndefined();
+    expect(t.height).toBeCloseTo(34.1);
+  });
+  it('أسطر متعددة: لا تغيير', () => {
+    const t = buildScene(parseDxf(entitiesDoc(mt(34.1, 20, 'a\\Pb')))).texts[0]!;
+    expect(t.fit).toBeUndefined();
+  });
+});

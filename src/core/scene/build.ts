@@ -421,18 +421,44 @@ class SceneBuilder {
     const hAlign: HAlign = column === 1 ? 'center' : column === 2 ? 'right' : 'left';
     const vAlign: VAlign = row === 1 ? 'middle' : row === 2 ? 'bottom' : 'top';
 
+    const ts = textScaleOf(m);
+    let height = e.height * mtextHeightScale(e.text, e.height) * ts.height;
+    let fit: TextPrim['fit'];
+    // AutoCAD يحفظ عرض الحروف الفعلي (42). إن كان أصغر بكثير مما يتوقعه الارتفاع المخزَّن فالارتفاع غير ممثِّل
+    // لما يُعرض (يظهر نصًا ضخمًا متراكمًا)، فنُلائم النص لعرضه الفعلي. أسطر متعددة أو بلا 42: لا تغيير.
+    if (lines.length === 1 && e.extW !== undefined && e.extW > 0) {
+      const line = lines[0] as string;
+      const natural = Math.max(1, line.trim().length) * 0.55 * e.height;
+      const k = e.extW / natural;
+      if (k < 0.45) {
+        const sx = Math.hypot(m[0], m[1]);
+        fit = { length: e.extW * sx, mode: 'aligned' };
+        height = height * k;
+      }
+    }
+
     this.addText({
       layer: layer.name,
       color,
       x,
       y,
-      height: e.height * mtextHeightScale(e.text, e.height) * textScaleOf(m).height,
+      height,
       rotation: e.rotation * DEG + rotationOf(m),
       lines,
       hAlign,
       vAlign,
-      widthFactor: textScaleOf(m).widthFactor,
-      src: { k: 'M', h0: e.height, a: e.attachment, blk: '', raw: e.text.slice(0, 120), ...(e.annotative ? { anno: true } : {}) },
+      widthFactor: ts.widthFactor,
+      ...(fit ? { fit } : {}),
+      src: {
+        k: 'M',
+        h0: e.height,
+        a: e.attachment,
+        blk: '',
+        raw: e.text.slice(0, 120),
+        ...(e.annotative ? { anno: true } : {}),
+        ...(e.extW !== undefined ? { ew: e.extW } : {}),
+        ...(e.extH !== undefined ? { eh: e.extH } : {}),
+      },
     });
   }
 

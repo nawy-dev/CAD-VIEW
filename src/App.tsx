@@ -158,7 +158,7 @@ export function App() {
             bigTexts: [...next.scene.texts]
               .sort((a, b) => b.height - a.height)
               .slice(0, 5)
-              .map((t) => ({ h: t.height, layer: t.layer, text: `${t.src ? `{${t.src.k} h0=${Number(t.src.h0.toPrecision(4))} x${Number((t.height / (t.src.h0 || 1)).toPrecision(3))} a${t.src.a}${t.src.anno ? ' ANNOTATIVE' : ''}${t.src.raw ? ` raw=${JSON.stringify(t.src.raw)}` : ''}${t.src.blk ? ` blk=${t.src.blk.slice(0, 24)}` : ''}} ` : ''}${t.fit ? `<${t.fit.mode} L=${Number(t.fit.length.toPrecision(3))}> ` : ''}${t.lines.join(' ')}` })),
+              .map((t) => ({ h: t.height, layer: t.layer, text: `${t.src ? `{${t.src.k} h0=${Number(t.src.h0.toPrecision(4))} x${Number((t.height / (t.src.h0 || 1)).toPrecision(3))} a${t.src.a}${t.src.anno ? ' ANNOTATIVE' : ''}${t.src.ew !== undefined ? ` ew=${Number(t.src.ew.toPrecision(4))}` : ''}${t.src.eh !== undefined ? ` eh=${Number(t.src.eh.toPrecision(4))}` : ''}${t.src.raw ? ` raw=${JSON.stringify(t.src.raw)}` : ''}${t.src.blk ? ` blk=${t.src.blk.slice(0, 24)}` : ''}} ` : ''}${t.fit ? `<${t.fit.mode} L=${Number(t.fit.length.toPrecision(3))}> ` : ''}${t.lines.join(' ')}` })),
             device,
           }),
         );
