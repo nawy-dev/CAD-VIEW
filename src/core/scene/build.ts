@@ -371,6 +371,7 @@ class SceneBuilder {
     }
     if (!(e.height > 0)) {
       this.textZeroHeight++;
+      this.bump('MTEXT(zero height)');
       return;
     }
     const m = multiply(ctx.matrix, ocsMatrix(e.extrusion.x, e.extrusion.y, e.extrusion.z));
@@ -435,10 +436,17 @@ class SceneBuilder {
       this.textEmpty++;
       return;
     }
-    if (!(e.height > 0)) {
+    // ارتفاع مخزَّن صفر (شائع في نصوص خانات الجداول): الحجم الحقيقي من أبعاد الحروف 42/43 التي يحفظها AutoCAD
+    const longestLen = lines.reduce((n, l) => Math.max(n, l.trim().length), 0);
+    const hasExtW = e.extW !== undefined && e.extW > 0;
+    const hasExtH = e.extH !== undefined && e.extH > 0;
+    const zeroHeight = !(e.height > 0);
+    if (zeroHeight && !hasExtW && !hasExtH) {
       this.textZeroHeight++;
+      this.bump('MTEXT(zero height)');
       return;
     }
+    const baseHeight = !zeroHeight ? e.height : hasExtW ? 1 : (e.extH as number) / (lines.length * 1.4);
     const m = multiply(ctx.matrix, ocsMatrix(e.extrusion.x, e.extrusion.y, e.extrusion.z));
     const [x, y] = applyToPoint(m, e.position.x, e.position.y);
 
@@ -448,18 +456,17 @@ class SceneBuilder {
     const vAlign: VAlign = row === 1 ? 'middle' : row === 2 ? 'bottom' : 'top';
 
     const ts = textScaleOf(m);
-    let height = e.height * mtextHeightScale(e.text, e.height) * ts.height;
+    let height = baseHeight * (zeroHeight ? 1 : mtextHeightScale(e.text, baseHeight)) * ts.height;
     let fit: TextPrim['fit'];
     // AutoCAD يحفظ عرض الحروف الفعلي (42). إن كان أصغر بكثير مما يتوقعه الارتفاع المخزَّن فالارتفاع غير ممثِّل
     // لما يُعرض (يظهر نصًا ضخمًا متراكمًا)، فنُلائم النص لعرضه الفعلي. بلا 42: لا تغيير.
-    if (e.extW !== undefined && e.extW > 0) {
+    if (hasExtW) {
       // عرض الحروف (42) هو عرض أطول سطر
-      const longest = lines.reduce((n, l) => Math.max(n, l.trim().length), 0);
-      const natural = Math.max(1, longest) * 0.55 * e.height;
-      const k = e.extW / natural;
-      if (k < 0.45) {
+      const natural = Math.max(1, longestLen) * 0.55 * baseHeight;
+      const k = (e.extW as number) / natural;
+      if (zeroHeight || k < 0.45) {
         const sx = Math.hypot(m[0], m[1]);
-        fit = { length: e.extW * sx, mode: 'aligned' };
+        fit = { length: (e.extW as number) * sx, mode: 'aligned' };
         height = height * k;
       }
     }

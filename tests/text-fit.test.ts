@@ -60,3 +60,25 @@ describe('MTEXT: عرض الحروف الفعلي (42)', () => {
     expect(t.height).toBeLessThan(5);
   });
 });
+
+describe('MTEXT بارتفاع صفر (خانات الجداول)', () => {
+  const mt = (extra: Array<[number, number]>, body = 'Northing') =>
+    rec('MTEXT', [8, '0'], [10, 5], [20, 5], [40, 0], [1, body], ...extra);
+  it('يُرسم من العرض الفعلي 42', () => {
+    const sc = buildScene(parseDxf(entitiesDoc(mt([[42, 8]]))));
+    const t = sc.texts[0]!;
+    expect(t.fit).toEqual({ length: 8, mode: 'aligned' });
+    expect(t.height).toBeGreaterThan(0.5);
+    expect(t.height).toBeLessThan(5);
+    expect(sc.stats.textCensus?.zeroHeight).toBe(0);
+  });
+  it('بلا 42 يُستعمل 43', () => {
+    const t = buildScene(parseDxf(entitiesDoc(mt([[43, 2.8]])))).texts[0]!;
+    expect(t.height).toBeCloseTo(2);
+  });
+  it('بلا أبعاد: لا يُرسم ويُذكر صراحةً', () => {
+    const sc = buildScene(parseDxf(entitiesDoc(mt([]))));
+    expect(sc.texts.length).toBe(0);
+    expect(sc.stats.unsupported['MTEXT(zero height)']).toBe(1);
+  });
+});

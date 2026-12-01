@@ -69,6 +69,10 @@ const KNOWN: Record<string, Entry> = {
     ar: ['عناصر ورقة الرسم (Layout)', 'إطار الرسم وجدول البيانات وملاحظات الطباعة تقع غالبًا هنا. العارض يعرض الموديل فقط.'],
     en: ['Layout (paper space) items', 'The title block, data table and print notes usually live here. The viewer shows model space only.'],
   },
+  'MTEXT(zero height)': {
+    ar: ['نصوص بلا ارتفاع', 'نصوص ارتفاعها صفر في الملف ولا أبعاد محفوظة لها، فلم تُرسم.'],
+    en: ['Texts with no height', 'Texts stored with zero height and no stored size were not drawn.'],
+  },
   'HATCH(pattern)': {
     ar: ['تهشير بنمط', 'الحدود مرسومة؛ النمط الداخلي لم يُرسم (بياناته غير متاحة أو شديد الكثافة).'],
     en: ['Pattern hatches', 'Only the boundary is drawn, not the inner pattern.'],
