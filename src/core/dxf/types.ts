@@ -22,6 +22,8 @@ interface EntityBase {
   paperSpace?: boolean;
   /** كيان غير مرئي (60=1). */
   invisible?: boolean;
+  /** كيان توضيحي (annotative): XDATA باسم AcadAnnotative. */
+  annotative?: boolean;
 }
 
 export interface LineEntity extends EntityBase {

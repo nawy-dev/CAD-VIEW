@@ -36,6 +36,7 @@ interface Colored {
   trueColor?: number;
   paperSpace?: boolean;
   invisible?: boolean;
+  annotative?: boolean;
 }
 
 const num = (value: string): number => {
@@ -65,6 +66,8 @@ function readCommon(code: number, value: string, e: Colored): void {
     if (int(value) === 1) e.paperSpace = true;
   } else if (code === 60) {
     if (int(value) === 1) e.invisible = true;
+  } else if (code === 1001) {
+    if (value.trim() === 'AcadAnnotative') e.annotative = true;
   }
 }
 

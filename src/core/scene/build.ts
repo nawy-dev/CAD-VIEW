@@ -406,7 +406,7 @@ class SceneBuilder {
       vAlign,
       widthFactor: e.widthFactor * ts.widthFactor,
       ...(fit ? { fit } : {}),
-      src: { k: 'T', h0: e.height, a: e.hAlign, blk: '' },
+      src: { k: 'T', h0: e.height, a: e.hAlign, blk: '', ...(e.annotative ? { anno: true } : {}) },
     });
   }
 
@@ -432,7 +432,7 @@ class SceneBuilder {
       hAlign,
       vAlign,
       widthFactor: textScaleOf(m).widthFactor,
-      src: { k: 'M', h0: e.height, a: e.attachment, blk: '' },
+      src: { k: 'M', h0: e.height, a: e.attachment, blk: '', raw: e.text.slice(0, 120), ...(e.annotative ? { anno: true } : {}) },
     });
   }
 

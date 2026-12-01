@@ -25,3 +25,12 @@ describe('نص محاذاة/ملاءمة (72 = 3 أو 5)', () => {
     expect(sc.texts[0]!.fit).toBeUndefined();
   });
 });
+
+describe('XDATA توضيحي', () => {
+  it('AcadAnnotative يُوسَم على النص', () => {
+    const doc = parseDxf(entitiesDoc(rec('MTEXT', [8, '0'], [10, 0], [20, 0], [40, 5], [1, 'x'], [1001, 'AcadAnnotative'])));
+    const sc = buildScene(doc);
+    expect(sc.texts[0]!.src?.anno).toBe(true);
+    expect(sc.texts[0]!.src?.raw).toBe('x');
+  });
+});
