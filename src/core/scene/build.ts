@@ -450,8 +450,10 @@ class SceneBuilder {
     const m = multiply(ctx.matrix, ocsMatrix(e.extrusion.x, e.extrusion.y, e.extrusion.z));
     const [x, y] = applyToPoint(m, e.position.x, e.position.y);
 
-    const column = (e.attachment - 1) % 3;
-    const row = Math.floor((e.attachment - 1) / 3);
+    // نقطة محاذاة غير صالحة (0 في نصوص خانات الجداول): الإحداثي هو مركز الخانة، فالمحاذاة وسط×وسط
+    const attachment = e.attachment >= 1 && e.attachment <= 9 ? e.attachment : 5;
+    const column = (attachment - 1) % 3;
+    const row = Math.floor((attachment - 1) / 3);
     const hAlign: HAlign = column === 1 ? 'center' : column === 2 ? 'right' : 'left';
     const vAlign: VAlign = row === 1 ? 'middle' : row === 2 ? 'bottom' : 'top';
 

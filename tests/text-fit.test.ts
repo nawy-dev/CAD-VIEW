@@ -88,3 +88,16 @@ describe('MTEXT بارتفاع صفر (خانات الجداول)', () => {
     expect(sc.stats.unsupported['MTEXT(zero height)']).toBe(1);
   });
 });
+
+describe('نقطة محاذاة MTEXT غير صالحة', () => {
+  it('71=0 (خانات الجداول) تعني وسط×وسط', () => {
+    const t = buildScene(parseDxf(entitiesDoc(rec('MTEXT', [8, '0'], [10, 0], [20, 0], [40, 3], [1, 'x'], [71, 0])))).texts[0]!;
+    expect(t.hAlign).toBe('center');
+    expect(t.vAlign).toBe('middle');
+  });
+  it('71=1 يبقى أعلى اليسار', () => {
+    const t = buildScene(parseDxf(entitiesDoc(rec('MTEXT', [8, '0'], [10, 0], [20, 0], [40, 3], [1, 'x'], [71, 1])))).texts[0]!;
+    expect(t.hAlign).toBe('left');
+    expect(t.vAlign).toBe('top');
+  });
+});
