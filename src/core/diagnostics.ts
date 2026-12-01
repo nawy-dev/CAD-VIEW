@@ -26,8 +26,9 @@ export interface ReportInput {
   /** أبعاد حدود الرسم بوحدات الرسم. */
   extent?: { w: number; h: number };
   /** أكبر النصوص ارتفاعًا (لتشخيص النصوص الشاذة). */
+  textCensus?: { seen: number; empty: number; zeroHeight: number; blocks: Array<[string, number]> };
   bigTexts?: Array<{ h: number; layer: string; text: string }>;
-  parseInfo?: { tokens: number; tokenizeMs: number; sections: Record<string, number>; blocks: number };
+  parseInfo?: { census?: Record<string, number>; tokens: number; tokenizeMs: number; sections: Record<string, number>; blocks: number };
   textHeights?: { min: number; median: number; max: number } | null;
   device: { cores?: number; memoryGb?: number; userAgent?: string };
 }
@@ -69,6 +70,20 @@ export function buildReport(r: ReportInput): string {
       `dxf: version ${r.version ?? '?'} | units ${r.units ?? 'unspecified'}`,
       `scene: ${r.primitives ?? 0} primitives | ${r.texts ?? 0} texts | ${r.layers ?? 0} layers${r.truncated ? ' | TRUNCATED' : ''}`,
     );
+    if (r.parseInfo?.census) {
+      const top = Object.entries(r.parseInfo.census)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 14)
+        .map(([k, v]) => `${k} ${v}`)
+        .join(', ');
+      lines.push(`entity records: ${top}`);
+    }
+    if (r.textCensus) {
+      const c = r.textCensus;
+      lines.push(
+        `texts: seen ${c.seen} | empty ${c.empty} | zero-height ${c.zeroHeight} | by block: ${c.blocks.map(([b, n]) => `${b.slice(0, 20)}=${n}`).join(', ')}`,
+      );
+    }
     if (r.bigTexts?.length) {
       lines.push(
         'largest texts: ' +

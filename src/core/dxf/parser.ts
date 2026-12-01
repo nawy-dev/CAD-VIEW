@@ -872,6 +872,8 @@ function parseRefDefinitions(t: Tokens, records: Rec[]): Map<string, string> {
   return map;
 }
 
+let censusSink: Record<string, number> | null = null;
+
 function parseEntities(
   t: Tokens,
   records: Rec[],
@@ -881,6 +883,7 @@ function parseEntities(
   const out: DxfEntity[] = [];
   for (let i = 0; i < records.length; i++) {
     const r = records[i] as Rec;
+    if (censusSink) censusSink[r.type] = (censusSink[r.type] ?? 0) + 1;
     switch (r.type) {
       case 'LINE':
         out.push(parseLine(t, r));
@@ -968,7 +971,9 @@ function parseEntities(
     }
   }
   // العناصر الخفية (60=1) مخفية أصلًا في AutoCAD نفسه، فإسقاطها مطابق لما يراه من فتح الملف الأصلي (مقصود)
-  return out.filter((e) => !e.invisible);
+  const visible = out.filter((e) => !e.invisible);
+  if (censusSink && visible.length !== out.length) censusSink['(invisible)'] = (censusSink['(invisible)'] ?? 0) + out.length - visible.length;
+  return visible;
 }
 
 // ───────────────────────── الأقسام ─────────────────────────
@@ -1051,7 +1056,10 @@ export function parseDxf(text: string): DxfDocument {
   }
 
   const doc: DxfDocument = { layers: [], blocks: new Map(), entities: [], unsupported: {} };
+  const census: Record<string, number> = {};
+  censusSink = census;
   doc.parseInfo = {
+    census,
     tokens: t.length,
     tokenizeMs,
     sections: Object.fromEntries(sections.map((s) => [s.name, s.end - s.start])),

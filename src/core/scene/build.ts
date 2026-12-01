@@ -61,6 +61,10 @@ class SceneBuilder {
   private readonly layers = new Map<string, LayerInfo>();
   private readonly batches = new Map<string, Batch>();
   private readonly texts: TextPrim[] = [];
+  private textSeen = 0;
+  private textEmpty = 0;
+  private textZeroHeight = 0;
+  private readonly textByBlock = new Map<string, number>();
   private readonly bounds = emptyBounds();
   private readonly blocksByUpper = new Map<string, DxfBlock>();
   private readonly unsupported: Record<string, number>;
@@ -104,6 +108,12 @@ class SceneBuilder {
         primitives: this.primitives,
         truncated: this.truncated,
         unsupported: this.unsupported,
+        textCensus: {
+          seen: this.textSeen,
+          empty: this.textEmpty,
+          zeroHeight: this.textZeroHeight,
+          blocks: [...this.textByBlock.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6),
+        },
       },
     };
   }
@@ -234,11 +244,11 @@ class SceneBuilder {
 
   private addText(prim: TextPrim): void {
     if (!Number.isFinite(prim.x) || !Number.isFinite(prim.y) || this.tooMany()) return;
-    if (prim.src) {
-      let last = '';
-      for (const name of this.blockStack) last = name;
-      prim.src.blk = last;
-    }
+    let last = '';
+    for (const name of this.blockStack) last = name;
+    if (prim.src) prim.src.blk = last;
+    const bk = last || '(model)';
+    this.textByBlock.set(bk, (this.textByBlock.get(bk) ?? 0) + 1);
     const textVia = this.via.filter((name) => name !== prim.layer);
     if (textVia.length > 0) prim.via = textVia;
     this.texts.push(prim);
@@ -354,7 +364,15 @@ class SceneBuilder {
   }
 
   private emitText(e: TextEntity, layer: LayerInfo, color: number, ctx: Context): void {
-    if (!e.text.trim() || !(e.height > 0)) return;
+    this.textSeen++;
+    if (!e.text.trim()) {
+      this.textEmpty++;
+      return;
+    }
+    if (!(e.height > 0)) {
+      this.textZeroHeight++;
+      return;
+    }
     const m = multiply(ctx.matrix, ocsMatrix(e.extrusion.x, e.extrusion.y, e.extrusion.z));
 
     // محاذاة 3 (aligned) و5 (fit) تبدأ من نقطة الإدراج؛ نقطة 11 فيهما هي النهاية فقط
@@ -412,7 +430,15 @@ class SceneBuilder {
 
   private emitMText(e: MTextEntity, layer: LayerInfo, color: number, ctx: Context): void {
     const lines = cleanMText(e.text).split('\n');
-    if (lines.every((l) => !l.trim()) || !(e.height > 0)) return;
+    this.textSeen++;
+    if (lines.every((l) => !l.trim())) {
+      this.textEmpty++;
+      return;
+    }
+    if (!(e.height > 0)) {
+      this.textZeroHeight++;
+      return;
+    }
     const m = multiply(ctx.matrix, ocsMatrix(e.extrusion.x, e.extrusion.y, e.extrusion.z));
     const [x, y] = applyToPoint(m, e.position.x, e.position.y);
 

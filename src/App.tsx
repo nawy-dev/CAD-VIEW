@@ -154,6 +154,7 @@ export function App() {
             unsupported: next.scene.stats.unsupported,
             extent: { w: next.scene.bounds.maxX - next.scene.bounds.minX, h: next.scene.bounds.maxY - next.scene.bounds.minY },
             ...(next.parseInfo ? { parseInfo: next.parseInfo } : {}),
+            ...(next.scene.stats.textCensus ? { textCensus: next.scene.stats.textCensus } : {}),
             textHeights: textHeightStats(next.scene.texts.map((x) => x.height)),
             bigTexts: [...next.scene.texts]
               .sort((a, b) => b.height - a.height)

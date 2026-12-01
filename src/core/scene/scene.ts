@@ -72,6 +72,8 @@ export interface SceneStats {
   /** تجاوز الحد الأقصى للعناصر فتوقف البناء. */
   truncated: boolean;
   unsupported: Record<string, number>;
+  /** جرد النصوص للتشخيص: كم رُئي وكم أُسقط ولماذا، وأي البلوكات تحمل أكثرها. */
+  textCensus?: { seen: number; empty: number; zeroHeight: number; blocks: Array<[string, number]> };
 }
 
 export interface Scene {
