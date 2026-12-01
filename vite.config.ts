@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vitest/config';
@@ -26,6 +27,19 @@ function pwa(engine: string): Plugin {
   };
 }
 
+/** معرّف النسخة: رمز الإيداع المختصر + وقت البناء (يظهر في تقرير التشخيص لمعرفة النسخة التي تعمل). */
+function buildId(): string {
+  let sha = process.env['GITHUB_SHA']?.slice(0, 7) ?? '';
+  if (!sha) {
+    try {
+      sha = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    } catch {
+      sha = 'dev';
+    }
+  }
+  return `${sha} ${new Date().toISOString().slice(0, 16).replace('T', ' ')}Z`;
+}
+
 export default defineConfig(({ mode, command }) => {
   // CADVIEW_DWG=none أو --mode nodwg: نسخة DXF فقط بدون أي محرك DWG. راجع docs/DWG-ENGINES.md
   const engine = resolveDwgEngine(mode, process.env.CADVIEW_DWG);
@@ -37,6 +51,7 @@ export default defineConfig(({ mode, command }) => {
       // الـ service worker يُسجَّل في النسخة المبنية فقط (وليس في خادم التطوير)
       __PWA__: JSON.stringify(command === 'build'),
       __DWG_ENGINE__: JSON.stringify(engine),
+      __BUILD_ID__: JSON.stringify(buildId()),
     },
     // Worker بصيغة ES ليستطيع تحميل محرك WASM بـ import()
     worker: { format: 'es' },

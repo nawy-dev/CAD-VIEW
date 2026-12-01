@@ -142,6 +142,7 @@ export function App() {
         if (mine !== token.current) return;
         setReport(
           buildReport({
+            build: typeof __BUILD_ID__ === 'undefined' ? 'unknown' : __BUILD_ID__,
             name: fileName,
             bytes,
             timings,
@@ -182,6 +183,7 @@ export function App() {
           timings.total = performance.now() - t0;
           setReport(
             buildReport({
+            build: typeof __BUILD_ID__ === 'undefined' ? 'unknown' : __BUILD_ID__,
               name: fileName,
               bytes,
               timings,

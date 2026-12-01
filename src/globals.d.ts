@@ -15,3 +15,5 @@ interface LaunchParams {
 interface Window {
   launchQueue?: { setConsumer(consumer: (params: LaunchParams) => void): void };
 }
+
+declare const __BUILD_ID__: string;

@@ -28,6 +28,7 @@ export interface ReportInput {
   /** أكبر النصوص ارتفاعًا (لتشخيص النصوص الشاذة). */
   textCensus?: { seen: number; empty: number; zeroHeight: number; blocks: Array<[string, number]> };
   bigTexts?: Array<{ h: number; layer: string; text: string }>;
+  build?: string;
   parseInfo?: { census?: Record<string, number>; tokens: number; tokenizeMs: number; sections: Record<string, number>; blocks: number };
   textHeights?: { min: number; median: number; max: number } | null;
   device: { cores?: number; memoryGb?: number; userAgent?: string };
@@ -60,7 +61,7 @@ const g4 = (n: number): string => (Number.isFinite(n) ? Number(n.toPrecision(4))
 export function buildReport(r: ReportInput): string {
   const d = stageDurations(r.timings);
   const lines = [
-    'CAD-VIEW diagnostic',
+    `CAD-VIEW diagnostic${r.build ? ` (build ${r.build})` : ''}`,
     `file: ${r.name.replace(/[\r\n]/g, ' ')} (${(r.bytes / 1e6).toFixed(2)} MB)`,
     r.error ? `result: ERROR ${r.error.code}${r.error.detail ? ` — ${r.error.detail.slice(0, 200)}` : ''}` : 'result: OK',
     `time: read ${ms(r.timings.read)} | convert ${ms(d['convert'])} | parse ${ms(d['parse'])} | build ${ms(d['build'])} | total ${ms(r.timings.total)}`,
