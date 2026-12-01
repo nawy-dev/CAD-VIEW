@@ -53,8 +53,10 @@ describe('MTEXT: عرض الحروف الفعلي (42)', () => {
     expect(t.fit).toBeUndefined();
     expect(t.height).toBeCloseTo(34.1);
   });
-  it('أسطر متعددة: لا تغيير', () => {
-    const t = buildScene(parseDxf(entitiesDoc(mt(34.1, 20, 'a\\Pb')))).texts[0]!;
-    expect(t.fit).toBeUndefined();
+  it('أسطر متعددة: يُقاس أطول سطر', () => {
+    const t = buildScene(parseDxf(entitiesDoc(mt(34.1, 20, 'a\\PF.G.L=6.727 M')))).texts[0]!;
+    expect(t.fit).toEqual({ length: 20, mode: 'aligned' });
+    expect(t.lines.length).toBe(2);
+    expect(t.height).toBeLessThan(5);
   });
 });
