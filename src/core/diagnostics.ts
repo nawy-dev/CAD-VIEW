@@ -27,7 +27,7 @@ export interface ReportInput {
   extent?: { w: number; h: number };
   /** أكبر النصوص ارتفاعًا (لتشخيص النصوص الشاذة). */
   textCensus?: { seen: number; empty: number; zeroHeight: number; blocks: Array<[string, number]> };
-  tableSamples?: Array<{ a: number; rw?: number; ew?: number; h: number; blk: string; text: string }>;
+  tableSamples?: Array<{ inf?: boolean; x?: number; y?: number; a: number; rw?: number; ew?: number; h: number; blk: string; text: string }>;
   bigTexts?: Array<{ h: number; layer: string; text: string }>;
   build?: string;
   timedOut?: boolean;
@@ -98,7 +98,7 @@ export function buildReport(r: ReportInput): string {
       lines.push(
         'table text samples: ' +
           r.tableSamples
-            .map((t) => `{${t.blk} a${t.a}${t.rw !== undefined ? ` rw=${g4(t.rw)}` : ''}${t.ew !== undefined ? ` ew=${g4(t.ew)}` : ''} h=${g4(t.h)}} "${t.text.replace(/\s+/g, ' ').slice(0, 40)}"`)
+            .map((t) => `{${t.blk} a${t.a}${t.inf ? 'i' : ''}${t.x !== undefined ? ` @${g4(t.x)},${g4(t.y ?? 0)}` : ''}${t.rw !== undefined ? ` rw=${g4(t.rw)}` : ''}${t.ew !== undefined ? ` ew=${g4(t.ew)}` : ''} h=${g4(t.h)}} "${t.text.replace(/\s+/g, ' ').slice(0, 40)}"`)
             .join(' ; '),
       );
     }

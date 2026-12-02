@@ -548,6 +548,7 @@ class SceneBuilder {
         ...(e.extW !== undefined ? { ew: e.extW } : {}),
         ...(e.extH !== undefined ? { eh: e.extH } : {}),
         ...(e.refW !== undefined ? { rw: e.refW } : {}),
+        ...(e.attInferred ? { inf: true } : {}),
       },
     });
   }

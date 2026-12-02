@@ -162,15 +162,30 @@ export function App() {
             textHeights: textHeightStats(next.scene.texts.map((x) => x.height)),
             tableSamples: (() => {
               const seen = new Set<string>();
-              const out: Array<{ a: number; rw?: number; ew?: number; h: number; blk: string; text: string }> = [];
+              const out: Array<{ inf?: boolean; x?: number; y?: number; a: number; rw?: number; ew?: number; h: number; blk: string; text: string }> = [];
+              const labelRe = /NAME|TITLE|NUMBER|REFERENCE|DESCRIPTION/i;
+              let labels = 0;
               for (const t of next.scene.texts) {
                 const src = t.src;
-                if (!src || src.k !== 'M' || !src.blk.startsWith('*T')) continue;
-                const key = `${src.a}|${src.rw !== undefined}|${(t.lines[0]?.length ?? 0) > 12}`;
-                if (seen.has(key)) continue;
-                seen.add(key);
-                out.push({ a: src.a, ...(src.rw !== undefined ? { rw: src.rw } : {}), ...(src.ew !== undefined ? { ew: src.ew } : {}), h: t.height, blk: src.blk, text: t.lines.join(' ') });
-                if (out.length >= 8) break;
+                if (!src || src.k !== 'M') continue;
+                const text = t.lines.join(' ');
+                const isLabel = labelRe.test(text);
+                if (!isLabel && !src.blk.startsWith('*T')) continue;
+                const key = `${src.blk}|${src.a}|${src.inf ? 1 : 0}|${src.rw !== undefined}|${isLabel}`;
+                if (isLabel ? labels >= 5 : seen.has(key) || out.length >= 8) continue;
+                if (isLabel) labels++;
+                else seen.add(key);
+                out.push({
+                  ...(src.inf ? { inf: true } : {}),
+                  x: t.x,
+                  y: t.y,
+                  a: src.a,
+                  ...(src.rw !== undefined ? { rw: src.rw } : {}),
+                  ...(src.ew !== undefined ? { ew: src.ew } : {}),
+                  h: t.height,
+                  blk: src.blk,
+                  text,
+                });
               }
               return out;
             })(),

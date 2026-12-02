@@ -67,6 +67,7 @@ export function inferCellAlignments(block: DxfBlock): number {
     const col = dx < 0.25 ? 0 : dx > 0.75 ? 2 : 1;
     const row = dyTop < 0.25 ? 0 : dyTop > 0.75 ? 2 : 1;
     e.attachment = 1 + row * 3 + col;
+    e.attInferred = true;
     changed++;
   }
   return changed;

@@ -111,6 +111,8 @@ export interface MTextEntity extends EntityBase {
   extH?: number;
   /** 41: عرض مستطيل النص المرجعي. */
   refW?: number;
+  /** المحاذاة استُنتجت من موضع النص في الخانة (الأصلية غير صالحة). */
+  attInferred?: boolean;
   extrusion: Vec3;
 }
 
