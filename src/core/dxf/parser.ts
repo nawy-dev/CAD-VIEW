@@ -1,3 +1,4 @@
+import { inferCellAlignments } from './table-cells';
 import { polylinePoints, TAU, type PolylineVertex } from '../geometry/arc';
 import { edgesToLoop, filterIslandStyle, type HatchEdge } from '../geometry/hatch';
 import { LoadError } from './errors';
@@ -1091,6 +1092,7 @@ function parseBlocks(t: Tokens, s: Section, unsupported: Record<string, number>)
       j++;
     }
     block.entities = parseEntities(t, body, unsupported);
+    inferCellAlignments(block);
     if (block.name) blocks.set(block.name, block);
     i = j;
   }
