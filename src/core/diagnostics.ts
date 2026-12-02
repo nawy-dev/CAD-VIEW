@@ -28,6 +28,7 @@ export interface ReportInput {
   /** أكبر النصوص ارتفاعًا (لتشخيص النصوص الشاذة). */
   textCensus?: { seen: number; empty: number; zeroHeight: number; blocks: Array<[string, number]> };
   tableSamples?: Array<{ inf?: boolean; x?: number; y?: number; a: number; rw?: number; ew?: number; h: number; blk: string; text: string }>;
+  paperTexts?: { count: number; samples: Array<{ k: string; a: number; ha: string; va: string; x: number; y: number; h: number; rot: number; blk: string; text: string }> };
   bigTexts?: Array<{ h: number; layer: string; text: string }>;
   build?: string;
   timedOut?: boolean;
@@ -92,6 +93,14 @@ export function buildReport(r: ReportInput): string {
       const c = r.textCensus;
       lines.push(
         `texts: seen ${c.seen} | empty ${c.empty} | zero-height ${c.zeroHeight} | by block: ${c.blocks.map(([b, n]) => `${b.slice(0, 20)}=${n}`).join(', ')}`,
+      );
+    }
+    if (r.paperTexts) {
+      lines.push(
+        `paper texts: ${r.paperTexts.count} | label samples: ` +
+          r.paperTexts.samples
+            .map((t) => `{${t.k}${t.k === 'M' ? ` a${t.a}` : ` ha=${t.a}`} ${t.ha}/${t.va} @${g4(t.x)},${g4(t.y)} h=${g4(t.h)} rot=${g4(t.rot)}${t.blk ? ` blk=${t.blk.slice(0, 16)}` : ''}} "${t.text.replace(/\s+/g, ' ').slice(0, 30)}"`)
+            .join(' ; '),
       );
     }
     if (r.tableSamples?.length) {

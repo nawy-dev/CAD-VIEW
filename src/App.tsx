@@ -160,6 +160,28 @@ export function App() {
             ...(next.scene.stats.buildProfile ? { buildProfile: next.scene.stats.buildProfile } : {}),
             ...(next.scene.stats.textCensus ? { textCensus: next.scene.stats.textCensus } : {}),
             textHeights: textHeightStats(next.scene.texts.map((x) => x.height)),
+            ...(next.paperScene
+              ? {
+                  paperTexts: {
+                    count: next.paperScene.texts.length,
+                    samples: next.paperScene.texts
+                      .filter((t) => /NAME|TITLE|NUMBER|REFERENCE|DESCRIPTION|DRAWN|SCALE/i.test(t.lines.join(' ')))
+                      .slice(0, 7)
+                      .map((t) => ({
+                        k: t.src?.k ?? '?',
+                        a: t.src?.a ?? 0,
+                        ha: t.hAlign,
+                        va: t.vAlign,
+                        x: t.x,
+                        y: t.y,
+                        h: t.height,
+                        rot: t.rotation,
+                        blk: t.src?.blk ?? '',
+                        text: t.lines.join(' '),
+                      })),
+                  },
+                }
+              : {}),
             tableSamples: (() => {
               const seen = new Set<string>();
               const out: Array<{ inf?: boolean; x?: number; y?: number; a: number; rw?: number; ew?: number; h: number; blk: string; text: string }> = [];
