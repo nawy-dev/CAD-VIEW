@@ -32,6 +32,11 @@ export function cleanMText(raw: string): string {
   for (let i = 0; i < input.length; i++) {
     const ch = input[i] as string;
     if (ch === '{' || ch === '}') continue;
+    if (ch === '^' && input[i + 1] === 'J') {
+      out += '\n'; // ^J: رمز سطر جديد (LF) بصيغة الأحرف الضابطة
+      i++;
+      continue;
+    }
     if (ch !== '\\') {
       out += ch;
       continue;

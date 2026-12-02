@@ -160,6 +160,20 @@ export function App() {
             ...(next.scene.stats.buildProfile ? { buildProfile: next.scene.stats.buildProfile } : {}),
             ...(next.scene.stats.textCensus ? { textCensus: next.scene.stats.textCensus } : {}),
             textHeights: textHeightStats(next.scene.texts.map((x) => x.height)),
+            tableSamples: (() => {
+              const seen = new Set<string>();
+              const out: Array<{ a: number; rw?: number; ew?: number; h: number; blk: string; text: string }> = [];
+              for (const t of next.scene.texts) {
+                const src = t.src;
+                if (!src || src.k !== 'M' || !src.blk.startsWith('*T')) continue;
+                const key = `${src.a}|${src.rw !== undefined}|${(t.lines[0]?.length ?? 0) > 12}`;
+                if (seen.has(key)) continue;
+                seen.add(key);
+                out.push({ a: src.a, ...(src.rw !== undefined ? { rw: src.rw } : {}), ...(src.ew !== undefined ? { ew: src.ew } : {}), h: t.height, blk: src.blk, text: t.lines.join(' ') });
+                if (out.length >= 8) break;
+              }
+              return out;
+            })(),
             bigTexts: [...next.scene.texts]
               .sort((a, b) => b.height - a.height)
               .slice(0, 5)

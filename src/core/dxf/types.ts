@@ -109,6 +109,8 @@ export interface MTextEntity extends EntityBase {
   /** 42/43: أبعاد الحروف الفعلية كما حسبها AutoCAD (عرض/ارتفاع) إن وُجدت. */
   extW?: number;
   extH?: number;
+  /** 41: عرض مستطيل النص المرجعي. */
+  refW?: number;
   extrusion: Vec3;
 }
 

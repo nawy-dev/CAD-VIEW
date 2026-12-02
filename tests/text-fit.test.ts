@@ -158,3 +158,10 @@ describe('ACAD_TABLE', () => {
     expect(doc.unsupported['ACAD_TABLE']).toBe(1);
   });
 });
+
+describe('^J سطر جديد في MTEXT', () => {
+  it('يتحول إلى سطرين', () => {
+    const t = buildScene(parseDxf(entitiesDoc(rec('MTEXT', [8, '0'], [10, 0], [20, 0], [40, 2], [1, 'A^JB'])))).texts[0]!;
+    expect(t.lines).toEqual(['A', 'B']);
+  });
+});

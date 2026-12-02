@@ -363,6 +363,7 @@ function parseMText(t: Tokens, r: Rec): DxfEntity {
     else if (code === 20) e.position.y = num(v);
     else if (code === 40) e.height = num(v);
     else if (code === 71) e.attachment = int(v);
+    else if (code === 41) e.refW = num(v);
     else if (code === 42) e.extW = num(v);
     else if (code === 43) e.extH = num(v);
     else if (code === 3) chunks += v;

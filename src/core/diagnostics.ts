@@ -27,6 +27,7 @@ export interface ReportInput {
   extent?: { w: number; h: number };
   /** أكبر النصوص ارتفاعًا (لتشخيص النصوص الشاذة). */
   textCensus?: { seen: number; empty: number; zeroHeight: number; blocks: Array<[string, number]> };
+  tableSamples?: Array<{ a: number; rw?: number; ew?: number; h: number; blk: string; text: string }>;
   bigTexts?: Array<{ h: number; layer: string; text: string }>;
   build?: string;
   timedOut?: boolean;
@@ -91,6 +92,14 @@ export function buildReport(r: ReportInput): string {
       const c = r.textCensus;
       lines.push(
         `texts: seen ${c.seen} | empty ${c.empty} | zero-height ${c.zeroHeight} | by block: ${c.blocks.map(([b, n]) => `${b.slice(0, 20)}=${n}`).join(', ')}`,
+      );
+    }
+    if (r.tableSamples?.length) {
+      lines.push(
+        'table text samples: ' +
+          r.tableSamples
+            .map((t) => `{${t.blk} a${t.a}${t.rw !== undefined ? ` rw=${g4(t.rw)}` : ''}${t.ew !== undefined ? ` ew=${g4(t.ew)}` : ''} h=${g4(t.h)}} "${t.text.replace(/\s+/g, ' ').slice(0, 40)}"`)
+            .join(' ; '),
       );
     }
     if (r.bigTexts?.length) {

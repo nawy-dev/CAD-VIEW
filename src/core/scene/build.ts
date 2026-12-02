@@ -547,6 +547,7 @@ class SceneBuilder {
         ...(e.annotative ? { anno: true } : {}),
         ...(e.extW !== undefined ? { ew: e.extW } : {}),
         ...(e.extH !== undefined ? { eh: e.extH } : {}),
+        ...(e.refW !== undefined ? { rw: e.refW } : {}),
       },
     });
   }
