@@ -194,6 +194,8 @@ export interface DxfDocument {
   layers: DxfLayer[];
   blocks: Map<string, DxfBlock>;
   entities: DxfEntity[];
+  /** كيانات ورقة الرسم النشطة (Layout): تُبنى في مشهد مستقل يُعرض بزر «ورقة الرسم». */
+  paperEntities?: DxfEntity[];
   /** عدد الكيانات غير المدعومة حسب نوعها (HATCH مثلًا). */
   unsupported: Record<string, number>;
 }

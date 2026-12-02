@@ -115,3 +115,27 @@ describe('ميزانية البناء الزمنية', () => {
     expect(sc.stats.buildProfile?.[0]?.type).toBe('LINE');
   });
 });
+
+describe('ورقة الرسم (Layout)', () => {
+  it('كيانات 67=1 تُحفظ في paperEntities ولا تدخل الموديل', () => {
+    const doc = parseDxf(
+      entitiesDoc(
+        rec('LINE', [8, '0'], [10, 0], [20, 0], [11, 1], [21, 1]),
+        rec('LINE', [8, '0'], [67, 1], [10, 0], [20, 0], [11, 5], [21, 5]),
+      ),
+    );
+    expect(doc.entities.length).toBe(1);
+    expect(doc.paperEntities?.length).toBe(1);
+    const sc = buildScene(doc, { entities: doc.paperEntities! });
+    expect(sc.stats.primitives).toBe(1);
+  });
+  it('VIEWPORT يرسم إطارًا مع مقياسه، والنافذة الأولى (الورقة نفسها) تُتجاهل', () => {
+    const vp = (id: number) =>
+      rec('VIEWPORT', [8, '0'], [67, 1], [10, 100], [20, 50], [40, 200], [41, 100], [45, 20000], [69, id]);
+    const doc = parseDxf(entitiesDoc(vp(1), vp(2)));
+    const paper = doc.paperEntities ?? [];
+    expect(paper.length).toBe(2); // إطار + نص للنافذة الثانية فقط
+    const t = paper.find((e) => e.type === 'TEXT');
+    expect(t && 'text' in t ? t.text : '').toBe('VIEWPORT 1:200');
+  });
+});

@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { Drawer } from './components/Drawer';
 import { EmptyState } from './components/EmptyState';
-import { IconSearch, IconRuler, IconAlert, IconClock, IconGlobe, IconLayers, IconMoon, IconOpen, IconSun, LogoMark } from './components/icons';
+import { IconSearch, IconSheet, IconRuler, IconAlert, IconClock, IconGlobe, IconLayers, IconMoon, IconOpen, IconSun, LogoMark } from './components/icons';
 import { LayerPanel } from './components/LayerPanel';
 import { SearchPanel } from './components/SearchPanel';
 import { EMPTY_OVERLAY, type Overlay } from './core/render/overlay';
@@ -65,6 +65,7 @@ export function App() {
   const [stage, setStage] = useState<OpenStage | null>(null);
   const [error, setError] = useState<ErrorInfo | null>(null);
   const [notesDismissed, setNotesDismissed] = useState(false);
+  const [view, setView] = useState<'model' | 'paper'>('model');
   const [tool, setTool] = useState<'pan' | 'measure'>('pan');
   const [points, setPoints] = useState<Array<[number, number]>>([]);
   const [marker, setMarker] = useState<[number, number] | null>(null);
@@ -169,6 +170,7 @@ export function App() {
         nameOverride.current = null;
         setDrawing(next);
         setHidden(new Set(next.scene.layers.filter((l) => l.hiddenByDefault).map((l) => l.name)));
+        setView('model');
         // الملاحظات الجسيمة (رسم فارغ/مقتطع) تُفتح؛ قائمة العناصر الناقصة تبدأ شارةً مضغوطة كي لا تحجب اللوحة
         setNotesDismissed(next.scene.stats.primitives > 0 && !next.scene.stats.truncated);
         setTool('pan');
@@ -273,7 +275,8 @@ export function App() {
       return next;
     });
 
-  const layers = drawing?.scene.layers ?? [];
+  const shown = (view === 'paper' && drawing?.paperScene ? drawing.paperScene : drawing?.scene) ?? null;
+  const layers = shown?.layers ?? [];
   const visibleLayers = layers.filter((l) => !hidden.has(l.name)).length;
 
   const missing = useMemo(
@@ -384,6 +387,25 @@ export function App() {
           <IconSearch />
           <span className="btn-label">{t.searchTitle}</span>
         </button>
+        {drawing?.paperScene && (
+          <button
+            type="button"
+            className="btn"
+            aria-pressed={view === 'paper'}
+            onClick={() => {
+              setView((v) => (v === 'paper' ? 'model' : 'paper'));
+              setTool('pan');
+              setPoints([]);
+              setMarker(null);
+            }}
+            aria-label={view === 'paper' ? t.modelView : t.paperView}
+            title={t.paperHint}
+            data-testid="toggle-paper"
+          >
+            <IconSheet />
+            <span className="btn-label">{view === 'paper' ? t.modelView : t.paperView}</span>
+          </button>
+        )}
         <button
           type="button"
           className="btn"
@@ -482,7 +504,7 @@ export function App() {
 
       <main className="stage">
         <Viewport
-          scene={drawing?.scene ?? null}
+          scene={shown}
           hidden={hidden}
           theme={theme}
           labels={{ zoomIn: t.zoomIn, zoomOut: t.zoomOut, fitView: t.fitView }}
@@ -568,7 +590,7 @@ export function App() {
           onClose={() => setPanel(null)}
           testId="search-drawer"
         >
-          <SearchPanel scene={drawing?.scene ?? null} hidden={hidden} t={t} onPick={onSearchPick} />
+          <SearchPanel scene={shown} hidden={hidden} t={t} onPick={onSearchPick} />
         </Drawer>
         <Drawer
           title={t.recentTitle}
@@ -616,7 +638,7 @@ export function App() {
         )}
         {drawing && (
           <span className="muted">
-            <bdi>{t.items(formatCount(drawing.scene.stats.primitives))}</bdi> · <bdi>{formatBytes(drawing.size)}</bdi>
+            <bdi>{t.items(formatCount((shown ?? drawing.scene).stats.primitives))}</bdi> · <bdi>{formatBytes(drawing.size)}</bdi>
           </span>
         )}
         <span className="net" data-online={online} data-testid="net-status">

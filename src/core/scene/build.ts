@@ -39,6 +39,8 @@ export interface BuildOptions {
   maxPrimitives?: number;
   /** ميزانية زمنية للبناء (مللي ثانية)؛ عند نفادها يُعرض ما أُنجز مع تنبيه بدل فشل الملف. */
   budgetMs?: number;
+  /** كيانات بديلة تُبنى بدل كيانات الموديل (مشهد ورقة الرسم). */
+  entities?: readonly DxfEntity[];
 }
 
 const DEFAULT_MAX_PRIMITIVES = 3_000_000;
@@ -87,7 +89,7 @@ class SceneBuilder {
 
   constructor(
     private readonly doc: DxfDocument,
-    options: BuildOptions,
+    private readonly options: BuildOptions,
   ) {
     this.maxPrimitives = options.maxPrimitives ?? DEFAULT_MAX_PRIMITIVES;
     this.deadline = performance.now() + (options.budgetMs ?? DEFAULT_BUDGET_MS);
@@ -104,7 +106,7 @@ class SceneBuilder {
   }
 
   build(): Scene {
-    this.emitAll(this.doc.entities, {
+    this.emitAll(this.options.entities ?? this.doc.entities, {
       matrix: IDENTITY,
       insertLayer: undefined,
       blockColor: undefined,

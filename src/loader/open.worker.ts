@@ -29,7 +29,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     const drawing = await openDrawingCore(name, data, active ? (b) => active.convert(b) : null, (stage) =>
       post({ id, stage }),
     );
-    post({ id, ok: true, drawing }, sceneBuffers(drawing.scene));
+    post({ id, ok: true, drawing }, [...sceneBuffers(drawing.scene), ...(drawing.paperScene ? sceneBuffers(drawing.paperScene) : [])]);
   } catch (error) {
     if (error instanceof LoadError) {
       post({ id, ok: false, code: error.code, message: error.message, ...(error.detail ? { detail: error.detail } : {}) });

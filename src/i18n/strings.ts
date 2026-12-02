@@ -20,6 +20,9 @@ export interface Strings {
   hideAll: string;
   searchLayers: string;
   searchTitle: string;
+  paperView: string;
+  modelView: string;
+  paperHint: string;
   searchTextsPlaceholder: string;
   searchHint: string;
   searchNone: string;
@@ -81,6 +84,9 @@ const ar: Strings = {
   hideAll: 'إخفاء الكل',
   searchLayers: 'بحث في الطبقات…',
   searchTitle: 'بحث في النصوص',
+  paperView: 'ورقة الرسم',
+  modelView: 'الموديل',
+  paperHint: 'إطار اللوحة وجدول العنوان والملاحظات (محتوى نوافذ العرض لا يظهر)',
   searchTextsPlaceholder: 'رقم غرفة، وسم، اسم…',
   searchHint: 'ابحث في كل نصوص الرسم (أرقام، وسوم، أسماء) ثم اضغط النتيجة للانتقال إليها.',
   searchNone: 'لا نتائج.',
@@ -151,6 +157,9 @@ const en: Strings = {
   hideAll: 'Hide all',
   searchLayers: 'Search layers…',
   searchTitle: 'Search text',
+  paperView: 'Layout',
+  modelView: 'Model',
+  paperHint: 'Sheet frame, title block and notes (viewport contents are not shown)',
   searchTextsPlaceholder: 'Room number, tag, name…',
   searchHint: 'Search all text in the drawing (numbers, tags, names), then tap a result to jump to it.',
   searchNone: 'No results.',

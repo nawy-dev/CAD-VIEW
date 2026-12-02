@@ -17,6 +17,8 @@ export interface Drawing {
   units?: number;
   parseInfo?: NonNullable<import('../core/dxf/types').DxfDocument['parseInfo']>;
   scene: Scene;
+  /** مشهد ورقة الرسم (Layout) إن وُجدت عناصر فيها. */
+  paperScene?: Scene;
 }
 
 /** مراحل فتح الملف التي تُعرض للمستخدم. */
@@ -44,6 +46,9 @@ export function openDrawing(
   const doc = loadDocument(data);
   onStage?.('build');
   const drawing: Drawing = { name, size: data.byteLength, scene: buildScene(doc) };
+  if (doc.paperEntities && doc.paperEntities.length > 0) {
+    drawing.paperScene = buildScene(doc, { entities: doc.paperEntities, budgetMs: 15_000 });
+  }
   if (doc.version !== undefined) drawing.version = doc.version;
   if (doc.units !== undefined) drawing.units = doc.units;
   if (doc.parseInfo) drawing.parseInfo = doc.parseInfo;

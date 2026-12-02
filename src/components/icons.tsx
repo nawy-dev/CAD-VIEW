@@ -121,3 +121,10 @@ export const IconRuler = () => (
     <path d="m8 10 2 2m1-5 2 2m-7 5 2 2" />
   </svg>
 );
+
+export const IconSheet = () => (
+  <svg {...base}>
+    <rect x="4" y="3" width="16" height="18" rx="1.5" />
+    <path d="M4 16h16M9 16v5M8 7h8M8 11h5" />
+  </svg>
+);

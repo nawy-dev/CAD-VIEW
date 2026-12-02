@@ -62,12 +62,12 @@ const KNOWN: Record<string, Entry> = {
     en: ['Dimensions (DIMENSION)', 'Dimensions without an attached drawing; their values are not shown.'],
   },
   VIEWPORT: {
-    ar: ['نوافذ عرض (VIEWPORT)', 'نوافذ ورقة الرسم لا تُعرض.'],
-    en: ['Viewports (VIEWPORT)', 'Layout viewports are not shown.'],
+    ar: ['نوافذ عرض (VIEWPORT)', 'تظهر إطارات نوافذ ورقة الرسم مع مقياسها (زر «ورقة الرسم»)، أما ما بداخلها من الموديل فلا يظهر هناك.'],
+    en: ['Viewports (VIEWPORT)', 'Viewport frames and scales appear in the Layout view; the model content inside them is not shown there.'],
   },
   PAPERSPACE: {
-    ar: ['عناصر ورقة الرسم (Layout)', 'إطار الرسم وجدول البيانات وملاحظات الطباعة تقع غالبًا هنا. العارض يعرض الموديل فقط.'],
-    en: ['Layout (paper space) items', 'The title block, data table and print notes usually live here. The viewer shows model space only.'],
+    ar: ['عناصر ورقة الرسم (Layout)', 'إطار الرسم وجدول البيانات وملاحظات الطباعة تقع غالبًا هنا. افتحها بزر «ورقة الرسم» في الشريط العلوي.'],
+    en: ['Layout (paper space) items', 'The title block, data table and print notes usually live here. Open them with the Layout button in the toolbar.'],
   },
   'MTEXT(zero height)': {
     ar: ['نصوص بلا ارتفاع', 'نصوص ارتفاعها صفر في الملف ولا أبعاد محفوظة لها، فلم تُرسم.'],

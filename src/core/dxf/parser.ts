@@ -856,6 +856,42 @@ function parseExternalRef(t: Tokens, r: Rec, refs: PendingRef[] | undefined): Dx
   return out;
 }
 
+/**
+ * VIEWPORT: نافذة على الموديل في ورقة الرسم. محتواها غير معروض، فنرسم إطارها مع مقياسها
+ * (ارتفاع الورق ÷ ارتفاع العرض في الموديل) كي يعرف المستخدم مكانها والمقياس.
+ */
+function parseViewport(t: Tokens, r: Rec): DxfEntity[] {
+  const frame: PolylineEntity = parseLeaderBase();
+  let cx = 0, cy = 0, w = 0, h = 0, viewH = 0, id = -1;
+  forEachPair(t, r, (code, val) => {
+    switch (code) {
+      case 10: cx = num(val); break;
+      case 20: cy = num(val); break;
+      case 40: w = num(val); break;
+      case 41: h = num(val); break;
+      case 45: viewH = num(val); break;
+      case 69: id = int(val); break;
+      default: readCommon(code, val, frame);
+    }
+  });
+  if (id === 1 || !(w > 0) || !(h > 0)) return []; // النافذة الأولى هي الورقة نفسها
+  const x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - h / 2, y1 = cy + h / 2;
+  const out: DxfEntity[] = [{ ...frame, closed: true, vertices: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => ({ x: x as number, y: y as number, bulge: 0 })) }];
+  const ratio = viewH > 0 ? h / viewH : 0;
+  const scaleText = ratio > 0 ? (ratio >= 1 ? `${Number(ratio.toPrecision(3))}:1` : `1:${Number((1 / ratio).toPrecision(3))}`) : '';
+  const label: Extract<DxfEntity, { type: 'TEXT' }> = {
+    type: 'TEXT', layer: frame.layer, aci: frame.aci,
+    position: { x: x0 + w * 0.02, y: y1 - h * 0.02 }, alignPoint: { x: x0 + w * 0.02, y: y1 - h * 0.02 },
+    height: Math.max(Math.min(w, h) / 25, 1e-9), text: scaleText ? `VIEWPORT ${scaleText}` : 'VIEWPORT',
+    rotation: 0, widthFactor: 1, hAlign: 0, vAlign: 3, extrusion: newExtrusion(),
+  };
+  if (frame.trueColor !== undefined) label.trueColor = frame.trueColor;
+  if (frame.paperSpace) label.paperSpace = true;
+  if (frame.invisible) label.invisible = true;
+  out.push(label);
+  return out;
+}
+
 /** OBJECTS: يطابق مقبض كل تعريف صورة/Underlay بمسار ملفه (الكود 1). */
 function parseRefDefinitions(t: Tokens, records: Rec[]): Map<string, string> {
   const map = new Map<string, string>();
@@ -965,6 +1001,10 @@ function parseEntities(
       case 'DGNUNDERLAY':
         out.push(...parseExternalRef(t, r, refs));
         unsupported[r.type] = (unsupported[r.type] ?? 0) + 1; // محتواها غير معروض: يبقى في التنبيه
+        break;
+      case 'VIEWPORT':
+        out.push(...parseViewport(t, r));
+        unsupported[r.type] = (unsupported[r.type] ?? 0) + 1; // محتوى النافذة غير معروض: يبقى في التنبيه
         break;
       default:
         unsupported[r.type] = (unsupported[r.type] ?? 0) + 1;
@@ -1080,8 +1120,11 @@ export function parseDxf(text: string): DxfDocument {
     } else if (s.name === 'ENTITIES') {
       const all = parseEntities(t, splitRecords(t, s.start, s.end), doc.unsupported, refs);
       // عناصر ورقة الرسم (Layout) بإحداثيات الورقة لا الموديل: لا تُعرض مع الموديل، لكن تُحصى كي لا تضيع بصمت
-      const paper = all.filter((e) => e.paperSpace).length;
-      if (paper > 0) doc.unsupported['PAPERSPACE'] = paper;
+      const paper = all.filter((e) => e.paperSpace);
+      if (paper.length > 0) {
+        doc.unsupported['PAPERSPACE'] = paper.length;
+        doc.paperEntities = paper;
+      }
       doc.entities = all.filter((e) => !e.paperSpace);
     } else if (s.name === 'OBJECTS') {
       refDefs = parseRefDefinitions(t, splitRecords(t, s.start, s.end));
