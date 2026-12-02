@@ -101,3 +101,17 @@ describe('نقطة محاذاة MTEXT غير صالحة', () => {
     expect(t.vAlign).toBe('top');
   });
 });
+
+describe('ميزانية البناء الزمنية', () => {
+  it('نفادها يعرض ما أُنجز ويضع التنبيه ولا يرمي خطأ', () => {
+    const lines = Array.from({ length: 5000 }, (_, i) => rec('LINE', [8, '0'], [10, i], [20, 0], [11, i + 1], [21, 1]));
+    const sc = buildScene(parseDxf(entitiesDoc(...lines)), { budgetMs: -1 });
+    expect(sc.stats.truncated).toBe(true);
+    expect(sc.stats.timedOut).toBe(true);
+    expect(sc.stats.primitives).toBeLessThan(5000);
+  });
+  it('الجرد الزمني يذكر النوع', () => {
+    const sc = buildScene(parseDxf(entitiesDoc(rec('LINE', [8, '0'], [10, 0], [20, 0], [11, 1], [21, 1]))));
+    expect(sc.stats.buildProfile?.[0]?.type).toBe('LINE');
+  });
+});

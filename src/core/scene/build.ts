@@ -36,9 +36,12 @@ import type { Batch, HAlign, LayerInfo, PathPrim, Scene, TextPrim, VAlign } from
 export interface BuildOptions {
   /** حد أقصى لعدد العناصر لحماية الذاكرة. */
   maxPrimitives?: number;
+  /** ميزانية زمنية للبناء (مللي ثانية)؛ عند نفادها يُعرض ما أُنجز مع تنبيه بدل فشل الملف. */
+  budgetMs?: number;
 }
 
 const DEFAULT_MAX_PRIMITIVES = 3_000_000;
+const DEFAULT_BUDGET_MS = 45_000;
 const MAX_INSERT_DEPTH = 24;
 const MAX_ARRAY_INSTANCES = 10_000;
 /** حد أقصى لعدد نسخ الكتل المُوسَّعة، لمنع الانفجار الأسي في الكتل المتداخلة. */
@@ -73,12 +76,19 @@ class SceneBuilder {
   private expansions = 0;
   private primitives = 0;
   private truncated = false;
+  private readonly deadline: number;
+  private tick = 0;
+  private readonly patternCache = new WeakMap<object, Float64Array | null>();
+  private timedOut = false;
+  private readonly profile = new Map<string, { ms: number; n: number }>();
+  private depthNow = 0;
 
   constructor(
     private readonly doc: DxfDocument,
     options: BuildOptions,
   ) {
     this.maxPrimitives = options.maxPrimitives ?? DEFAULT_MAX_PRIMITIVES;
+    this.deadline = performance.now() + (options.budgetMs ?? DEFAULT_BUDGET_MS);
     this.unsupported = { ...doc.unsupported };
     for (const block of doc.blocks.values()) this.blocksByUpper.set(block.name.toUpperCase(), block);
     for (const l of doc.layers) {
@@ -107,6 +117,11 @@ class SceneBuilder {
       stats: {
         primitives: this.primitives,
         truncated: this.truncated,
+        ...(this.timedOut ? { timedOut: true } : {}),
+        buildProfile: [...this.profile.entries()]
+          .sort((a, b) => b[1].ms - a[1].ms)
+          .slice(0, 6)
+          .map(([type, r]) => ({ type, ms: Math.round(r.ms), n: r.n })),
         unsupported: this.unsupported,
         textCensus: {
           seen: this.textSeen,
@@ -260,7 +275,32 @@ class SceneBuilder {
   private emitAll(entities: readonly DxfEntity[], ctx: Context): void {
     for (const e of entities) {
       if (this.truncated) return;
-      this.emit(e, ctx);
+      // نفاد الميزانية الزمنية: نتوقف ونعرض ما أُنجز (يُفحص كل 32 كيانًا لتكون الكلفة ضئيلة)
+      if ((++this.tick & 31) === 0 && performance.now() > this.deadline) {
+        this.truncated = true;
+        this.timedOut = true;
+        return;
+      }
+      if (this.depthNow === 0) {
+        const t0 = performance.now();
+        this.depthNow++;
+        try {
+          this.emit(e, ctx);
+        } finally {
+          this.depthNow--;
+        }
+        const rec = this.profile.get(e.type) ?? { ms: 0, n: 0 };
+        rec.ms += performance.now() - t0;
+        rec.n++;
+        this.profile.set(e.type, rec);
+      } else {
+        this.depthNow++;
+        try {
+          this.emit(e, ctx);
+        } finally {
+          this.depthNow--;
+        }
+      }
     }
   }
 
@@ -344,7 +384,12 @@ class SceneBuilder {
         if (e.solid) this.addHatch(layer, color, loops);
         else {
           // خطوط النمط تُحسب في إحداثيات الكيان ثم تُحوَّل مع باقي الهندسة؛ الحدود ترسم دائمًا
-          const seg = e.pattern ? patternSegments(e.loops, e.pattern) : null;
+          // نفس التهشير داخل كتلة مُدرَجة آلاف المرات: يُحسب مرة واحدة ويُعاد استعماله
+          let seg: Float64Array | null | undefined = this.patternCache.get(e);
+          if (seg === undefined) {
+            seg = e.pattern ? patternSegments(e.loops, e.pattern) : null;
+            this.patternCache.set(e, seg);
+          }
           if (seg) {
             const flat = Array.from(seg);
             transformFlat(hm, flat);

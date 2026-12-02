@@ -155,6 +155,8 @@ export function App() {
             unsupported: next.scene.stats.unsupported,
             extent: { w: next.scene.bounds.maxX - next.scene.bounds.minX, h: next.scene.bounds.maxY - next.scene.bounds.minY },
             ...(next.parseInfo ? { parseInfo: next.parseInfo } : {}),
+            ...(next.scene.stats.timedOut ? { timedOut: true } : {}),
+            ...(next.scene.stats.buildProfile ? { buildProfile: next.scene.stats.buildProfile } : {}),
             ...(next.scene.stats.textCensus ? { textCensus: next.scene.stats.textCensus } : {}),
             textHeights: textHeightStats(next.scene.texts.map((x) => x.height)),
             bigTexts: [...next.scene.texts]

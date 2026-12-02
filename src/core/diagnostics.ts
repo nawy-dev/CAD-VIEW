@@ -29,6 +29,8 @@ export interface ReportInput {
   textCensus?: { seen: number; empty: number; zeroHeight: number; blocks: Array<[string, number]> };
   bigTexts?: Array<{ h: number; layer: string; text: string }>;
   build?: string;
+  timedOut?: boolean;
+  buildProfile?: Array<{ type: string; ms: number; n: number }>;
   parseInfo?: { census?: Record<string, number>; tokens: number; tokenizeMs: number; sections: Record<string, number>; blocks: number };
   textHeights?: { min: number; median: number; max: number } | null;
   device: { cores?: number; memoryGb?: number; userAgent?: string };
@@ -71,6 +73,12 @@ export function buildReport(r: ReportInput): string {
       `dxf: version ${r.version ?? '?'} | units ${r.units ?? 'unspecified'}`,
       `scene: ${r.primitives ?? 0} primitives | ${r.texts ?? 0} texts | ${r.layers ?? 0} layers${r.truncated ? ' | TRUNCATED' : ''}`,
     );
+    if (r.buildProfile?.length) {
+      lines.push(
+        `build profile${r.timedOut ? ' (STOPPED: time budget)' : ''}: ` +
+          r.buildProfile.map((p) => `${p.type} ${p.ms}ms (n=${p.n})`).join(', '),
+      );
+    }
     if (r.parseInfo?.census) {
       const top = Object.entries(r.parseInfo.census)
         .sort((a, b) => b[1] - a[1])
