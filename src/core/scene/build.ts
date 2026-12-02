@@ -31,6 +31,7 @@ import { patternSegments } from '../geometry/hatch';
 import { ocsMatrix } from '../geometry/ocs';
 import { splinePoints } from '../geometry/spline';
 import { trueColorCode } from '../render/aci';
+import { FloatPool } from './pool';
 import type { Batch, HAlign, LayerInfo, PathPrim, Scene, TextPrim, VAlign } from './scene';
 
 export interface BuildOptions {
@@ -78,6 +79,7 @@ class SceneBuilder {
   private truncated = false;
   private readonly deadline: number;
   private tick = 0;
+  private readonly pool = new FloatPool();
   private readonly patternCache = new WeakMap<object, Float64Array | null>();
   private timedOut = false;
   private readonly profile = new Map<string, { ms: number; n: number }>();
@@ -207,7 +209,7 @@ class SceneBuilder {
       if (y < minY) minY = y;
       if (y > maxY) maxY = y;
     }
-    const prim: PathPrim = { pts: Float64Array.from(pts), closed, minX, minY, maxX, maxY };
+    const prim: PathPrim = { pts: this.pool.alloc(pts), closed, minX, minY, maxX, maxY };
     if (disjoint) prim.disjoint = true;
     const b = this.batch(layer, color);
     (fill ? b.fills : b.paths).push(prim);
@@ -239,7 +241,7 @@ class SceneBuilder {
       }
     }
     if (minX > maxX) return;
-    this.batch(layer, color).hatches.push({ loops: loops.map((l) => Float64Array.from(l)), minX, minY, maxX, maxY });
+    this.batch(layer, color).hatches.push({ loops: loops.map((l) => this.pool.alloc(l)), minX, minY, maxX, maxY });
     if (!this.startsHidden(layer)) {
       extendBounds(this.bounds, minX, minY);
       extendBounds(this.bounds, maxX, maxY);
