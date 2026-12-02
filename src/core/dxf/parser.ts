@@ -662,6 +662,18 @@ function parseDimension(t: Tokens, r: Rec): InsertEntity {
   return e;
 }
 
+/** ACAD_TABLE: اسم الكتلة (2) وموضع الإدراج (10/20)؛ باقي بيانات الخلايا غير لازمة للرسم. */
+function parseTableRef(t: Tokens, r: Rec): InsertEntity {
+  const e = newInsert('');
+  forEachPair(t, r, (code, v) => {
+    if (code === 2) e.block = v.trim();
+    else if (code === 10) e.position.x = num(v);
+    else if (code === 20) e.position.y = num(v);
+    else readCommon(code, v, e);
+  });
+  return e;
+}
+
 /**
  * LEADER: خط الإشارة يُرسم كمسار مفتوح من رؤوسه (رؤوس 10/20). رأس السهم والنص المرتبط لا يُقرآن هنا
  * (النص كيان MTEXT/TEXT مستقل في الملف، والسهم صغير). المنحنى (72=1) يُرسم بخطوطه المستقيمة بين الرؤوس.
@@ -915,6 +927,7 @@ function parseEntities(
   records: Rec[],
   unsupported: Record<string, number>,
   refs?: PendingRef[],
+  blockNames?: ReadonlySet<string>,
 ): DxfEntity[] {
   const out: DxfEntity[] = [];
   for (let i = 0; i < records.length; i++) {
@@ -988,6 +1001,13 @@ function parseEntities(
         const dim = parseDimension(t, r);
         if (dim.block) out.push(dim);
         else unsupported['DIMENSION'] = (unsupported['DIMENSION'] ?? 0) + 1;
+        break;
+      }
+      case 'ACAD_TABLE': {
+        // الجدول يحمل كتلة مجهولة (*T...) فيها خطوطه ونصوصه الجاهزة: تُرسم كـ INSERT في موضع الجدول
+        const tbl = parseTableRef(t, r);
+        if (tbl.block && (!blockNames || blockNames.has(tbl.block.toUpperCase()))) out.push(tbl);
+        else unsupported['ACAD_TABLE'] = (unsupported['ACAD_TABLE'] ?? 0) + 1;
         break;
       }
       case 'SEQEND':
@@ -1118,7 +1138,7 @@ export function parseDxf(text: string): DxfDocument {
       doc.blocks = parseBlocks(t, s, doc.unsupported);
       if (doc.parseInfo) doc.parseInfo.blocks = doc.blocks.size;
     } else if (s.name === 'ENTITIES') {
-      const all = parseEntities(t, splitRecords(t, s.start, s.end), doc.unsupported, refs);
+      const all = parseEntities(t, splitRecords(t, s.start, s.end), doc.unsupported, refs, new Set([...doc.blocks.keys()].map((k) => k.toUpperCase())));
       // عناصر ورقة الرسم (Layout) بإحداثيات الورقة لا الموديل: لا تُعرض مع الموديل، لكن تُحصى كي لا تضيع بصمت
       const paper = all.filter((e) => e.paperSpace);
       if (paper.length > 0) {

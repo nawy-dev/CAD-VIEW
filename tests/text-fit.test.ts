@@ -139,3 +139,22 @@ describe('ورقة الرسم (Layout)', () => {
     expect(t && 'text' in t ? t.text : '').toBe('VIEWPORT 1:200');
   });
 });
+
+describe('ACAD_TABLE', () => {
+  const blockDoc = (entity: string) =>
+    '0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n8\n0\n2\n*T1\n70\n0\n10\n0\n20\n0\n30\n0\n' +
+    '0\nLINE\n8\n0\n10\n0\n20\n0\n11\n10\n21\n0\n0\nENDBLK\n8\n0\n0\nENDSEC\n' +
+    '0\nSECTION\n2\nENTITIES\n' + entity + '0\nENDSEC\n0\nEOF\n';
+  it('تُرسم من كتلتها عند موضع الجدول', () => {
+    const doc = parseDxf(blockDoc(rec('ACAD_TABLE', [8, '0'], [2, '*T1'], [10, 100], [20, 50])));
+    expect(doc.unsupported['ACAD_TABLE']).toBeUndefined();
+    const sc = buildScene(doc);
+    expect(sc.stats.primitives).toBe(1);
+    expect(sc.bounds.minX).toBeCloseTo(100);
+    expect(sc.bounds.minY).toBeCloseTo(50);
+  });
+  it('بلا كتلة معروفة تبقى في التنبيه', () => {
+    const doc = parseDxf(blockDoc(rec('ACAD_TABLE', [8, '0'], [2, '*T9'], [10, 0], [20, 0])));
+    expect(doc.unsupported['ACAD_TABLE']).toBe(1);
+  });
+});
