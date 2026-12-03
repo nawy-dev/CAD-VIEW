@@ -165,21 +165,42 @@ export function App() {
               ? {
                   paperTexts: {
                     count: next.paperScene.texts.length,
-                    samples: next.paperScene.texts
-                      .filter((t) => /NAME|TITLE|NUMBER|REFERENCE|DESCRIPTION|DRAWN|SCALE/i.test(t.lines.join(' ')))
-                      .slice(0, 7)
-                      .map((t) => ({
-                        k: t.src?.k ?? '?',
-                        a: t.src?.a ?? 0,
-                        ha: t.hAlign,
-                        va: t.vAlign,
-                        x: t.x,
-                        y: t.y,
-                        h: t.height,
-                        rot: t.rotation,
-                        blk: t.src?.blk ?? '',
-                        text: t.lines.join(' '),
-                      })),
+                    kinds: (() => {
+                      const h = new Map<string, number>();
+                      for (const t of next.paperScene.texts) {
+                        const text = t.lines.join(' ');
+                        const k = /^(IMAGE|PDF|DWF|DGN)[A-Z]*:/.test(text) ? 'img' : `${t.src?.k ?? '?'}${t.src?.a ?? 0}${t.src?.inf ? 'i' : ''}${t.src?.blk ? '@' + t.src.blk.slice(0, 8) : ''}`;
+                        h.set(k, (h.get(k) ?? 0) + 1);
+                      }
+                      return [...h.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `${k}=${n}`).join(', ');
+                    })(),
+                    samples: (() => {
+                      // تسميات الصور (IMAGE: …) ليست نصوص الرسم: نستبعدها ونأخذ عيّنة متنوعة بالنوع/المحاذاة/الكتلة
+                      const seenKeys = new Set<string>();
+                      const out: NonNullable<Parameters<typeof buildReport>[0]['paperTexts']>['samples'] = [];
+                      for (const t of next.paperScene.texts) {
+                        const text = t.lines.join(' ');
+                        if (/^(IMAGE|PDF|DWF|DGN)[A-Z]*:/.test(text)) continue;
+                        const key = `${t.src?.k}|${t.src?.a}|${t.src?.inf ? 1 : 0}|${(t.src?.blk ?? '').slice(0, 6)}|${t.hAlign}|${t.vAlign}`;
+                        if (seenKeys.has(key) && !/NAME|TITLE|NUMBER|DESCRIPTION|DRAWN|SCALE/i.test(text)) continue;
+                        if (seenKeys.has(key) && out.length >= 8) continue;
+                        seenKeys.add(key);
+                        out.push({
+                          k: t.src?.k ?? '?',
+                          a: t.src?.a ?? 0,
+                          ha: t.hAlign,
+                          va: t.vAlign,
+                          x: t.x,
+                          y: t.y,
+                          h: t.height,
+                          rot: t.rotation,
+                          blk: `${t.src?.blk ?? ''}${t.src?.inf ? ' inf' : ''}`,
+                          text,
+                        });
+                        if (out.length >= 14) break;
+                      }
+                      return out;
+                    })(),
                   },
                 }
               : {}),
