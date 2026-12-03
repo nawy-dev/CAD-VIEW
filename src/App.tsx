@@ -113,6 +113,7 @@ export function App() {
   const open = useCallback(
     async (name: string, read: () => Promise<ArrayBuffer>, remember: boolean) => {
       const mine = ++token.current;
+      nameOverride.current = null;
       setBusy(true);
       setStage(null);
       setError(null);
@@ -248,6 +249,7 @@ export function App() {
           );
         }
       } finally {
+        nameOverride.current = null;
         if (mine === token.current) setBusy(false);
       }
     },

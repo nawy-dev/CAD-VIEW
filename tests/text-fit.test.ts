@@ -165,3 +165,26 @@ describe('^J سطر جديد في MTEXT', () => {
     expect(t.lines).toEqual(['A', 'B']);
   });
 });
+
+describe('reviewer fixes', () => {
+  it('ACAD_TABLE يأخذ أول نقطة إدراج فقط', () => {
+    const dxf = [
+      '0','SECTION','2','BLOCKS','0','BLOCK','2','*T1','8','0','10','0','20','0','0','ENDBLK','0','ENDSEC',
+      '0','SECTION','2','ENTITIES',
+      '0','ACAD_TABLE','8','0','2','*T1','10','5','20','6','11','1','21','0','10','99','20','99',
+      '0','ENDSEC','0','EOF',
+    ].join('\n');
+    const doc = parseDxf(dxf);
+    const ins = doc.entities.find((e) => e.type === 'INSERT');
+    expect(ins && ins.type === 'INSERT' ? [ins.position.x, ins.position.y] : null).toEqual([5, 6]);
+  });
+});
+
+describe('نص ملتفّ بارتفاع صفر', () => {
+  it('الارتفاع المستنتج من 43 لا يتجاوز ما يتّسع في العرض المرجعي', () => {
+    // سطر واحد مقروء لكن 43 يعكس عدة أسطر ملتفّة فتتضخّم القيمة بلا حدّ
+    const e = rec('MTEXT', [8, '0'], [10, 0], [20, 0], [40, 0], [41, 20], [43, 60], [1, 'abcdefghij']);
+    const t = buildScene(parseDxf(entitiesDoc(e))).texts[0]!;
+    expect(t.height).toBeLessThanOrEqual(20 / (0.55 * 10) + 1e-9);
+  });
+});

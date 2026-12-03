@@ -512,10 +512,15 @@ class SceneBuilder {
     // AutoCAD يحفظ أبعاد الحروف الفعلية: ارتفاع الكتلة (43) هو الأوثق (أما 42 فقد يكون عرض الخانة لا الحروف).
     // إن كان الارتفاع المخزَّن صفرًا أو يكبر عن المستنتج من 43 بأكثر من الضعف فالمخزَّن غير ممثِّل لما يُعرض.
     const effHeight = zeroHeight ? 0 : height / ts.height;
-    const hFromExtH = hasExtH ? (e.extH as number) / (1 + (lines.length - 1) * 1.4) : 0;
+    let hFromExtH = hasExtH ? (e.extH as number) / (1 + (lines.length - 1) * 1.4) : 0;
+    // نص ملتفّ داخل عرض مرجعي: عدد الأسطر المقروء أقل من الفعلي فيتضخّم الارتفاع المستنتج.
+    // نحدّه بما يتّسع لأطول سطر في العرض المرجعي (الأصغر أأمن من تراكب عملاق).
+    if (hasExtH && zeroHeight && e.refW !== undefined && e.refW > 0 && longestLen > 0) {
+      hFromExtH = Math.min(hFromExtH, e.refW / (0.55 * longestLen));
+    }
     if (hasExtH && (zeroHeight || effHeight > 2 * hFromExtH)) {
       height = hFromExtH * ts.height;
-    } else if (hasExtW) {
+    } else if (!hasExtH && hasExtW) {
       // بلا 43: عرض الحروف (42) لأطول سطر
       const natural = Math.max(1, longestLen) * 0.55 * baseHeight;
       const k = (e.extW as number) / natural;

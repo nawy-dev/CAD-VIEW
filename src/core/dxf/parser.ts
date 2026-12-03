@@ -667,10 +667,18 @@ function parseDimension(t: Tokens, r: Rec): InsertEntity {
 /** ACAD_TABLE: اسم الكتلة (2) وموضع الإدراج (10/20)؛ باقي بيانات الخلايا غير لازمة للرسم. */
 function parseTableRef(t: Tokens, r: Rec): InsertEntity {
   const e = newInsert('');
+  let gotX = false;
+  let gotY = false;
   forEachPair(t, r, (code, v) => {
     if (code === 2) e.block = v.trim();
-    else if (code === 10) e.position.x = num(v);
-    else if (code === 20) e.position.y = num(v);
+    // أول نقطة إدراج فقط: بقية رموز 10/20 في ACAD_TABLE اتجاهات وهوامش لا مواضع
+    else if (code === 10 && !gotX) {
+      gotX = true;
+      e.position.x = num(v);
+    } else if (code === 20 && !gotY) {
+      gotY = true;
+      e.position.y = num(v);
+    } else if (code === 10 || code === 20) return;
     else readCommon(code, v, e);
   });
   return e;
@@ -1104,6 +1112,14 @@ function parseBlocks(t: Tokens, s: Section, unsupported: Record<string, number>)
  * يرمي LoadError عند عدم صلاحية الملف.
  */
 export function parseDxf(text: string): DxfDocument {
+  try {
+    return parseDxfInner(text);
+  } finally {
+    censusSink = null; // لا نُبقي مرجعًا للإحصاء بعد الانتهاء أو عند الخطأ
+  }
+}
+
+function parseDxfInner(text: string): DxfDocument {
   const tokStart = performance.now();
   const t = tokenize(text);
   const tokenizeMs = performance.now() - tokStart;

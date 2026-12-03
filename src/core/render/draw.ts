@@ -198,7 +198,7 @@ export function drawScene(
     const px = t.height * scale;
     if (px < MIN_GREEK_PX) continue;
     // استبعاد النصوص البعيدة عن المنطقة المرئية (بهامش بحجم النص)
-    const margin = t.height * (t.lines.length + 2) * 4;
+    const margin = Math.max(t.height * (t.lines.length + 2) * 4, t.fit ? t.fit.length : 0);
     if (!overlaps(rect, t.x - margin, t.y - margin, t.x + margin, t.y + margin)) continue;
 
     const css = colorToCss(t.color, theme);
