@@ -195,6 +195,11 @@ export function App() {
                           h: t.height,
                           rot: t.rotation,
                           blk: `${t.src?.blk ?? ''}${t.src?.inf ? ' inf' : ''}`,
+                          ...(t.src ? { h0: t.src.h0 } : {}),
+                          ...(t.src?.rw !== undefined ? { rw: t.src.rw } : {}),
+                          ...(t.src?.ew !== undefined ? { ew: t.src.ew } : {}),
+                          ...(t.src?.eh !== undefined ? { eh: t.src.eh } : {}),
+                          ...(t.src?.raw ? { raw: t.src.raw } : {}),
                           text,
                         });
                         if (out.length >= 14) break;
