@@ -1,4 +1,4 @@
-import { inferCellAlignments } from './table-cells';
+import { inferCellAlignments, inferPaperAlignments } from './table-cells';
 import { polylinePoints, TAU, type PolylineVertex } from '../geometry/arc';
 import { edgesToLoop, filterIslandStyle, type HatchEdge } from '../geometry/hatch';
 import { LoadError } from './errors';
@@ -1163,6 +1163,7 @@ function parseDxfInner(text: string): DxfDocument {
       if (paper.length > 0) {
         doc.unsupported['PAPERSPACE'] = paper.length;
         doc.paperEntities = paper;
+        inferPaperAlignments(paper);
       }
       doc.entities = all.filter((e) => !e.paperSpace);
     } else if (s.name === 'OBJECTS') {

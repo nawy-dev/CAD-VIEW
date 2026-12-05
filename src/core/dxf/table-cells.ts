@@ -33,19 +33,48 @@ function collectSegments(entities: readonly DxfEntity[], tol: number): { v: VSeg
 /** يعدّل attachment لنصوص MTEXT غير الصالحة داخل كتلة جدول. يعيد عدد ما عُدِّل. */
 export function inferCellAlignments(block: DxfBlock): number {
   if (!block.name.startsWith('*T') && !block.name.startsWith('*t')) return 0;
-  const texts = block.entities.filter((e) => e.type === 'MTEXT' && !(e.attachment >= 1 && e.attachment <= 9));
+  return inferInEntities(block.entities, false);
+}
+
+/**
+ * نفس الاستنتاج لكيانات ورقة الرسم (إطار العنوان يُرسم هناك خطوطًا ونصوصًا بنقطة محاذاة 0).
+ * هنا نقبل الخانة فقط إن كانت بحجم معقول مقارنةً بالنص، فلا نُحاذي نصًا طليقًا بإطار الورقة كله.
+ */
+export function inferPaperAlignments(entities: readonly DxfEntity[]): number {
+  return inferInEntities(entities, true);
+}
+
+function inferInEntities(entities: readonly DxfEntity[], paper: boolean): number {
+  const texts = entities.filter((e) => e.type === 'MTEXT' && !(e.attachment >= 1 && e.attachment <= 9));
   if (texts.length === 0) return 0;
   let span = 1;
-  for (const e of block.entities) {
+  for (const e of entities) {
     if (e.type === 'LINE') span = Math.max(span, Math.abs(e.a.x), Math.abs(e.a.y), Math.abs(e.b.x), Math.abs(e.b.y));
   }
   const tol = span * 1e-6;
-  const { v, h } = collectSegments(block.entities, tol);
+  // الحماية تُفحص قبل بناء المقاطع كي لا نخصّص مئات الآلاف من الكائنات ثم نرميها
+  if (texts.length * entities.length * 4 > 30_000_000) return 0; // حماية من كتل ضخمة جدًا
+  const { v, h } = collectSegments(entities, tol);
   if (v.length < 2 || h.length < 2) return 0;
-  if (texts.length * (v.length + h.length) > 30_000_000) return 0; // حماية من كتل ضخمة جدًا
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  if (paper) {
+    for (const s of v) {
+      minX = Math.min(minX, s.x);
+      maxX = Math.max(maxX, s.x);
+    }
+    for (const s of h) {
+      minY = Math.min(minY, s.y);
+      maxY = Math.max(maxY, s.y);
+    }
+  }
   let changed = 0;
   for (const e of texts) {
     if (e.type !== 'MTEXT') continue;
+    // النص المُدار: الصف/العمود هنا بإحداثيات العالم بينما المحاذاة في إطار النص، فلا نخمّن
+    if (paper && Math.abs(e.rotation) > 1e-9) continue;
     const { x, y } = e.position;
     let left = -Infinity;
     let right = Infinity;
@@ -62,6 +91,12 @@ export function inferCellAlignments(block: DxfBlock): number {
       if (s.y > y + tol && s.y < top) top = s.y;
     }
     if (!Number.isFinite(left) || !Number.isFinite(right) || !Number.isFinite(bottom) || !Number.isFinite(top)) continue;
+    if (paper) {
+      const ch = e.height > 0 ? e.height : (e.extH ?? 0);
+      if (ch === 0 || top - bottom > ch * 20 || right - left > ch * 400) continue;
+      // خانة تغطّي معظم الإطار ليست خانة جدول (عنوان كبير داخل حدود الورقة مثلًا)
+      if (top - bottom > 0.5 * (maxY - minY) || right - left > 0.5 * (maxX - minX)) continue;
+    }
     const dx = (x - left) / (right - left);
     const dyTop = (top - y) / (top - bottom);
     const col = dx < 0.25 ? 0 : dx > 0.75 ? 2 : 1;

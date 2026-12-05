@@ -36,3 +36,41 @@ describe('محاذاة نصوص خانات الجداول', () => {
     expect(buildScene(d).texts.length).toBe(0);
   });
 });
+
+describe('محاذاة نصوص إطار العنوان في ورقة الرسم', () => {
+  const paperLine = (x0: number, y0: number, x1: number, y1: number) =>
+    rec('LINE', [8, '0'], [67, 1], [10, x0], [20, y0], [11, x1], [21, y1]);
+  const paperCell = (x0: number, y0: number, x1: number, y1: number) =>
+    paperLine(x0, y0, x1, y0) + paperLine(x1, y0, x1, y1) + paperLine(x1, y1, x0, y1) + paperLine(x0, y1, x0, y0);
+  const pmt = (x: number, y: number, s: string, h = 2) =>
+    rec('MTEXT', [8, '0'], [67, 1], [10, x], [20, y], [40, h], [1, s], [71, 0]);
+  const att = (d: ReturnType<typeof parseDxf>, text: string) => {
+    const m = d.paperEntities!.find((e) => e.type === 'MTEXT' && e.text === text);
+    return m && m.type === 'MTEXT' ? m.attachment : -1;
+  };
+  const doc = (body: string) => parseDxf('0\nSECTION\n2\nENTITIES\n' + body + '0\nENDSEC\n0\nEOF\n');
+  it('تسمية عند أعلى يسار الخانة: 1، وقيمة في مركزها: 5', () => {
+    const d = doc(paperCell(0, 0, 100, 20) + pmt(1, 19, 'PROJECT NAME') + paperCell(100, 0, 200, 20) + pmt(150, 10, 'VALUE') + paperCell(200, 0, 400, 20) + paperCell(0, 20, 400, 100));
+    expect(att(d, 'PROJECT NAME')).toBe(1);
+    expect(att(d, 'VALUE')).toBe(5);
+  });
+  it('نص طليق داخل خانة ضخمة لا يُمَس', () => {
+    const d = doc(paperCell(0, 0, 10000, 5000) + pmt(1, 4999, 'NOTE'));
+    expect(att(d, 'NOTE')).toBe(0);
+  });
+});
+
+describe('حدود استنتاج الورقة', () => {
+  const L = (x0: number, y0: number, x1: number, y1: number) =>
+    rec('LINE', [8, '0'], [67, 1], [10, x0], [20, y0], [11, x1], [21, y1]);
+  const box = (x0: number, y0: number, x1: number, y1: number) => L(x0, y0, x1, y0) + L(x1, y0, x1, y1) + L(x1, y1, x0, y1) + L(x0, y1, x0, y0);
+  const run = (body: string) => parseDxf('0\nSECTION\n2\nENTITIES\n' + body + '0\nENDSEC\n0\nEOF\n').paperEntities!.find((e) => e.type === 'MTEXT');
+  it('عنوان كبير داخل إطار الورقة لا يتغيّر', () => {
+    const m = run(box(0, 0, 841, 594) + box(0, 0, 100, 100) + rec('MTEXT', [8, '0'], [67, 1], [10, 100], [20, 300], [40, 30], [1, 'TITLE'], [71, 0]));
+    expect(m && m.type === 'MTEXT' ? m.attachment : -1).toBe(0);
+  });
+  it('نص مُدار لا يُستنتج له', () => {
+    const m = run(box(0, 0, 10, 40) + box(10, 0, 200, 40) + rec('MTEXT', [8, '0'], [67, 1], [10, 5], [20, 2], [40, 2], [50, 90], [1, 'ROT'], [71, 0]));
+    expect(m && m.type === 'MTEXT' ? m.attachment : -1).toBe(0);
+  });
+});
